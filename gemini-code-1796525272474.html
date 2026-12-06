@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>スマホマイク中継器＆PC単体オーディオプロセッサー</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS WebRTCライブラリ -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="max-w-md w-full bg-slate-800 rounded-xl shadow-2xl p-6 border border-slate-700">
+        <h1 class="text-xl font-bold mb-1 text-center text-indigo-400">マイク中継＆音質プロセッサー</h1>
+        <p class="text-xs text-slate-400 mb-5 text-center">スマホ連携・PC単体・音声抽出ミキサー対応</p>
+
+        <!-- 3モード切り替えタブ -->
+        <div class="grid grid-cols-3 gap-1.5 mb-5 bg-slate-900 p-1 rounded-lg">
+            <button type="button" id="tabTx" class="py-2 rounded-md font-bold text-xs bg-indigo-600 text-white shadow">
+                📱 スマホ送信
+            </button>
+            <button type="button" id="tabRx" class="py-2 rounded-md font-bold text-xs text-slate-400 hover:text-white">
+                🖥️ PC受信
+            </button>
+            <button type="button" id="tabSolo" class="py-2 rounded-md font-bold text-xs text-slate-400 hover:text-white">
+                💻 PC単体
+            </button>
+        </div>
+
+        <!-- ルームID入力エリア（スマホ連携時のみ表示） -->
+        <div id="roomIdContainer" class="mb-5 bg-slate-900/60 p-3 rounded-lg border border-slate-700">
+            <label class="block text-xs font-semibold text-slate-400 mb-1">合言葉（ルームID）</label>
+            <div class="flex gap-2">
+                <input type="text" id="roomId" value="mic-room-777" class="flex-1 bg-slate-900 border border-slate-700 rounded px-3 py-1.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                <button type="button" id="btnGenId" class="bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs font-medium">自動生成</button>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- パネル1：スマホ（送信側） -->
+        <!-- ========================================== -->
+        <div id="panelTx" class="space-y-4">
+            <div class="text-xs text-slate-300 bg-indigo-950/40 border border-indigo-800/50 p-3 rounded-lg">
+                ※PCと同じWi-Fiに接続して送信を開始してください。
+            </div>
+
+            <!-- 音量増幅スライダー -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs font-semibold text-slate-300">🎤 マイク音量ブースト</label>
+                    <span id="gainValue" class="text-xs font-mono font-bold text-indigo-400">100%</span>
+                </div>
+                <input type="range" id="gainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- 音質変更スライダー（新規追加） -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 電話/レトロ風）</label>
+                    <span id="qualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+                </div>
+                <input type="range" id="qualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                    <span>クリア</span>
+                    <span>ラジオ風</span>
+                    <span>電話・ガビガビ</span>
+                </div>
+            </div>
+
+            <!-- 拡張エフェクトUI群 -->
+            <div class="space-y-3 border-t border-slate-700 pt-3">
+                <div class="text-[11px] text-amber-400 font-semibold">✨ ボイスエフェクト</div>
+                
+                <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                    <label class="block text-xs font-semibold text-slate-300 mb-2">🎭 声のタイプ（プリセット）</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-pitch="0" class="preset-btn py-1.5 px-2 bg-indigo-600 text-white rounded text-xs font-bold transition">標準</button>
+                        <button type="button" data-pitch="6" class="preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition">高音 (女声風)</button>
+                        <button type="button" data-pitch="-7" class="preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition">低音 (男声風)</button>
+                        <button type="button" data-pitch="-12" class="preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition">超低音 (魔王)</button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-semibold text-slate-300">⏩ 音声の速度（倍速）</label>
+                        <span id="speedValue" class="text-xs font-mono font-bold text-indigo-400">1.0x</span>
+                    </div>
+                    <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+
+            <button type="button" id="btnStartTx" class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg">
+                マイク送信を開始
+            </button>
+            <div id="statusTx" class="text-center text-xs text-amber-400 font-mono p-2 bg-slate-900/80 rounded">状態: 待機中</div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- パネル2：PC（受信側） -->
+        <!-- ========================================== -->
+        <div id="panelRx" class="space-y-4 hidden">
+            <div class="text-xs text-slate-300 bg-indigo-950/40 border border-indigo-800/50 p-3 rounded-lg">
+                スマホからの音声を受信し、PC内のタブ・アプリ音と合成して出力します。
+            </div>
+
+            <!-- リアルタイムVUメーター -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-2">
+                <div class="text-xs font-semibold text-slate-300 mb-1">📊 音声受信レベル（VUメーター）</div>
+                <div>
+                    <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                        <span>📱 スマホマイク受信</span>
+                        <span id="micVuText">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-2 overflow-hidden border border-slate-800">
+                        <div id="micVuBar" class="bg-emerald-500 h-full w-0 transition-all duration-75"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                        <span>🎵 PCキャプチャ音声</span>
+                        <span id="sysVuText">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-2 overflow-hidden border border-slate-800">
+                        <div id="sysVuBar" class="bg-indigo-500 h-full w-0 transition-all duration-75"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PC側システム音ミキサー＆音量コントロール -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-slate-200 cursor-pointer" for="mixSystemAudio">
+                        🎛️ PC側ソフト・サイトの音声をミックス
+                    </label>
+                    <input type="checkbox" id="mixSystemAudio" class="w-4 h-4 accent-indigo-500 cursor-pointer">
+                </div>
+                
+                <div id="sourceTargetContainer" class="hidden space-y-3 pt-2 border-t border-slate-800">
+                    <button type="button" id="btnSelectSource" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded text-xs font-bold transition">
+                        🎵 音声ソース（アプリ・タブ）を選択する
+                    </button>
+                    <div id="selectedSourceLabel" class="text-[11px] text-indigo-300 font-mono text-center truncate">選択中: なし</div>
+
+                    <div class="bg-slate-950/60 p-2.5 rounded border border-slate-800">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[11px] font-semibold text-slate-300">🔊 PC音声の音量調整</label>
+                            <span id="sysGainValue" class="text-[11px] font-mono font-bold text-indigo-400">100%</span>
+                        </div>
+                        <input type="range" id="sysGainSlider" min="0" max="3" step="0.1" value="1" class="w-full accent-indigo-500 h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">出力デバイス選択</label>
+                <select id="audioOutputSelect" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    <option value="">(読み込み中...)</option>
+                </select>
+            </div>
+
+            <button type="button" id="btnStartRx" class="w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg">
+                受信スタンバイを開始
+            </button>
+            <div id="statusRx" class="text-center text-xs text-amber-400 font-mono p-2 bg-slate-900/80 rounded">状態: 待機中</div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- パネル3：PC単体モード（新規追加） -->
+        <!-- ========================================== -->
+        <div id="panelSolo" class="space-y-4 hidden">
+            <div class="text-xs text-slate-300 bg-emerald-950/40 border border-emerald-800/50 p-3 rounded-lg">
+                スマホを使わず、PCの入力デバイス（マイク・ステレオミキサー等）の音質・音量を加工して出力します。
+            </div>
+
+            <!-- 入力デバイス選択 -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">🎤 入力デバイス（PCマイク・ステレオミキサー等）</label>
+                <select id="soloInputSelect" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    <option value="">(読み込み中...)</option>
+                </select>
+            </div>
+
+            <!-- リアルタイムVUメーター（PC単体用） -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                    <span>📊 入力音声レベル</span>
+                    <span id="soloVuText">0%</span>
+                </div>
+                <div class="w-full bg-slate-950 rounded-full h-2 overflow-hidden border border-slate-800">
+                    <div id="soloVuBar" class="bg-emerald-500 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- 音量ブースト（PC単体） -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs font-semibold text-slate-300">🔊 音量ブースト</label>
+                    <span id="soloGainValue" class="text-xs font-mono font-bold text-indigo-400">100%</span>
+                </div>
+                <input type="range" id="soloGainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- 音質変更スライダー（PC単体） -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 電話/レトロ風）</label>
+                    <span id="soloQualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+                </div>
+                <input type="range" id="soloQualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                    <span>クリア</span>
+                    <span>ラジオ風</span>
+                    <span>電話・ガビガビ</span>
+                </div>
+            </div>
+
+            <!-- 声のタイプ（PC単体） -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
+                <label class="block text-xs font-semibold text-slate-300 mb-2">🎭 声のタイプ（プリセット）</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" data-solo-pitch="0" class="solo-preset-btn py-1.5 px-2 bg-indigo-600 text-white rounded text-xs font-bold transition">標準</button>
+                    <button type="button" data-solo-pitch="6" class="solo-preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition">高音 (女声風)</button>
+                    <button type="button" data-solo-pitch="-7" class="solo-preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition">低音 (男声風)</button>
+                    <button type="button" data-solo-pitch="-12" class="solo-preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition">超低音 (魔王)</button>
+                </div>
+            </div>
+
+            <!-- 出力デバイス選択（PC単体） -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">🎧 出力デバイス選択（CABLE Input等）</label>
+                <select id="soloOutputSelect" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    <option value="">(読み込み中...)</option>
+                </select>
+            </div>
+
+            <button type="button" id="btnStartSolo" class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg">
+                PC単体処理を開始
+            </button>
+            <div id="statusSolo" class="text-center text-xs text-amber-400 font-mono p-2 bg-slate-900/80 rounded">状態: 待機中</div>
+        </div>
+    </div>
+
+    <!-- 音声再生エレメント -->
+    <audio id="remoteAudio" autoplay class="hidden"></audio>
+    <audio id="soloAudio" autoplay class="hidden"></audio>
+    <audio id="keepAlive" loop class="hidden"></audio>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let peer = null;
+            let audioCtx = null;
+            let soloAudioCtx = null;
+            let micGainNode = null;
+            let sysGainNode = null;
+            let soloGainNode = null;
+            let filterNode = null;
+            let soloFilterNode = null;
+            let micAnalyser = null;
+            let sysAnalyser = null;
+            let soloAnalyser = null;
+            let localStream = null;
+            let systemStream = null;
+            let soloStream = null;
+            let sysSourceNode = null;
+            
+            let isTransmitting = false;
+            let isReceiving = false;
+            let isSoloActive = false;
+            
+            let micGainValue = 1.0;
+            let sysGainValue = 1.0;
+            let soloGainValue = 1.0;
+            let speedValue = 1.0;
+            let pitchValue = 0;
+            let soloPitchValue = 0;
+            let qualityLevel = 0;      // 0〜100
+            let soloQualityLevel = 0;  // 0〜100
+            let mixSystemAudioEnabled = false;
+
+            const peerConfig = { config: { iceServers: [] } };
+
+            // 3タブ切り替え制御
+            const tabs = {
+                tx: { btn: document.getElementById('tabTx'), panel: document.getElementById('panelTx'), showRoom: true },
+                rx: { btn: document.getElementById('tabRx'), panel: document.getElementById('panelRx'), showRoom: true },
+                solo: { btn: document.getElementById('tabSolo'), panel: document.getElementById('panelSolo'), showRoom: false }
+            };
+
+            function switchTab(activeKey) {
+                Object.keys(tabs).forEach(key => {
+                    const isActive = (key === activeKey);
+                    tabs[key].btn.className = isActive
+                        ? "py-2 rounded-md font-bold text-xs bg-indigo-600 text-white shadow"
+                        : "py-2 rounded-md font-bold text-xs text-slate-400 hover:text-white";
+                    tabs[key].panel.classList.toggle('hidden', !isActive);
+                });
+                document.getElementById('roomIdContainer').classList.toggle('hidden', !tabs[activeKey].showRoom);
+            }
+
+            tabs.tx.btn.addEventListener('click', () => switchTab('tx'));
+            tabs.rx.btn.addEventListener('click', () => switchTab('rx'));
+            tabs.solo.btn.addEventListener('click', () => switchTab('solo'));
+
+            // ルームID自動生成
+            document.getElementById('btnGenId').addEventListener('click', () => {
+                const rand = Math.floor(1000 + Math.random() * 9000);
+                document.getElementById('roomId').value = 'mic-' + rand;
+            });
+
+            // 入出力デバイス一覧読み込み
+            loadDevicesIntoSelect();
+
+            async function loadDevicesIntoSelect() {
+                const rxOutSelect = document.getElementById('audioOutputSelect');
+                const soloInSelect = document.getElementById('soloInputSelect');
+                const soloOutSelect = document.getElementById('soloOutputSelect');
+
+                try {
+                    const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    tempStream.getTracks().forEach(t => t.stop());
+
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const inputs = devices.filter(d => d.kind === 'audioinput');
+                    const outputs = devices.filter(d => d.kind === 'audiooutput');
+
+                    // 入力デバイスリスト（PC単体モード用）
+                    soloInSelect.innerHTML = '';
+                    inputs.forEach(d => {
+                        const opt = document.createElement('option');
+                        opt.value = d.deviceId;
+                        opt.textContent = d.label || `マイク/入力 (${d.deviceId.slice(0, 5)}...)`;
+                        soloInSelect.appendChild(opt);
+                    });
+
+                    // 出力デバイスリスト（受信モード & PC単体モード共通）
+                    [rxOutSelect, soloOutSelect].forEach(sel => {
+                        sel.innerHTML = '<option value="">(デフォルト出力)</option>';
+                        outputs.forEach(d => {
+                            const opt = document.createElement('option');
+                            opt.value = d.deviceId;
+                            opt.textContent = d.label || `スピーカー (${d.deviceId.slice(0, 5)}...)`;
+                            sel.appendChild(opt);
+                        });
+                    });
+                } catch (e) {
+                    rxOutSelect.innerHTML = '<option value="">(デフォルトスピーカー)</option>';
+                    soloOutSelect.innerHTML = '<option value="">(デフォルトスピーカー)</option>';
+                    soloInSelect.innerHTML = '<option value="">(デフォルトマイク)</option>';
+                }
+            }
+
+            // 音質変更ラベル＆フィルタ周波数計算
+            function getQualityText(val) {
+                if (val === 0) return '高音質 (標準)';
+                if (val <= 35) return `ややこもり (${val}%)`;
+                if (val <= 70) return `ラジオ風 (${val}%)`;
+                return `電話・ガビガビ (${val}%)`;
+            }
+
+            function applyFilterFrequency(filter, val) {
+                if (!filter) return;
+                // 0のときは20000Hz（素通し）、100のときは800Hz（電話風のこもった音）へ対数的に変化
+                const freq = 20000 * Math.pow(800 / 20000, val / 100);
+                filter.frequency.value = freq;
+            }
+
+            // 送信側スライダー群
+            document.getElementById('gainSlider').addEventListener('input', (e) => {
+                micGainValue = parseFloat(e.target.value);
+                document.getElementById('gainValue').innerText = Math.round(micGainValue * 100) + '%';
+                if (micGainNode && audioCtx) micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
+            });
+
+            document.getElementById('qualitySlider').addEventListener('input', (e) => {
+                qualityLevel = parseInt(e.target.value);
+                document.getElementById('qualityValue').innerText = getQualityText(qualityLevel);
+                applyFilterFrequency(filterNode, qualityLevel);
+            });
+
+            document.getElementById('speedSlider').addEventListener('input', (e) => {
+                speedValue = parseFloat(e.target.value);
+                document.getElementById('speedValue').innerText = speedValue.toFixed(1) + 'x';
+            });
+
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    pitchValue = parseInt(e.target.getAttribute('data-pitch'));
+                    document.querySelectorAll('.preset-btn').forEach(b => {
+                        b.className = "preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition";
+                    });
+                    e.target.className = "preset-btn py-1.5 px-2 bg-indigo-600 text-white rounded text-xs font-bold transition";
+                });
+            });
+
+            // PC単体モード スライダー・プリセット群
+            document.getElementById('soloGainSlider').addEventListener('input', (e) => {
+                soloGainValue = parseFloat(e.target.value);
+                document.getElementById('soloGainValue').innerText = Math.round(soloGainValue * 100) + '%';
+                if (soloGainNode && soloAudioCtx) soloGainNode.gain.setValueAtTime(soloGainValue, soloAudioCtx.currentTime);
+            });
+
+            document.getElementById('soloQualitySlider').addEventListener('input', (e) => {
+                soloQualityLevel = parseInt(e.target.value);
+                document.getElementById('soloQualityValue').innerText = getQualityText(soloQualityLevel);
+                applyFilterFrequency(soloFilterNode, soloQualityLevel);
+            });
+
+            document.querySelectorAll('.solo-preset-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    soloPitchValue = parseInt(e.target.getAttribute('data-solo-pitch'));
+                    document.querySelectorAll('.solo-preset-btn').forEach(b => {
+                        b.className = "solo-preset-btn py-1.5 px-2 bg-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-600 transition";
+                    });
+                    e.target.className = "solo-preset-btn py-1.5 px-2 bg-indigo-600 text-white rounded text-xs font-bold transition";
+                });
+            });
+
+            // PCシステム音声専用 音量スライダー
+            document.getElementById('sysGainSlider').addEventListener('input', (e) => {
+                sysGainValue = parseFloat(e.target.value);
+                document.getElementById('sysGainValue').innerText = Math.round(sysGainValue * 100) + '%';
+                if (sysGainNode && audioCtx) sysGainNode.gain.setValueAtTime(sysGainValue, audioCtx.currentTime);
+            });
+
+            // PC側ミックス設定
+            document.getElementById('mixSystemAudio').addEventListener('change', async (e) => {
+                mixSystemAudioEnabled = e.target.checked;
+                const targetContainer = document.getElementById('sourceTargetContainer');
+                if (mixSystemAudioEnabled) {
+                    targetContainer.classList.remove('hidden');
+                    await selectAudioSource();
+                } else {
+                    targetContainer.classList.add('hidden');
+                    if (systemStream) {
+                        systemStream.getTracks().forEach(t => t.stop());
+                        systemStream = null;
+                    }
+                    document.getElementById('selectedSourceLabel').innerText = '選択中: なし';
+                }
+            });
+
+            document.getElementById('btnSelectSource').addEventListener('click', selectAudioSource);
+
+            async function selectAudioSource() {
+                try {
+                    const rawStream = await navigator.mediaDevices.getDisplayMedia({ 
+                        audio: { autoGainControl: false, echoCancellation: false, noiseSuppression: false }, 
+                        video: true 
+                    });
+
+                    const audioTracks = rawStream.getAudioTracks();
+                    rawStream.getVideoTracks().forEach(track => track.stop());
+
+                    if (audioTracks.length > 0) {
+                        systemStream = new MediaStream([audioTracks[0]]);
+                        const label = audioTracks[0].label || '選択された音声ソース';
+                        document.getElementById('selectedSourceLabel').innerText = `🟢 抽出完了: ${label}`;
+                        if (audioCtx) attachSystemAudioToGraph();
+                        
+                        audioTracks[0].onended = () => {
+                            document.getElementById('selectedSourceLabel').innerText = '選択中: 停止されました';
+                            document.getElementById('mixSystemAudio').checked = false;
+                            mixSystemAudioEnabled = false;
+                        };
+                    } else {
+                        alert('⚠️ 音声が含まれていません！「Chromeタブ」または「画面全体」を選び、「オーディオを共有」にチェックを入れてください。');
+                        rawStream.getTracks().forEach(t => t.stop());
+                        systemStream = null;
+                        document.getElementById('selectedSourceLabel').innerText = '❌ 音声共有なし';
+                    }
+                } catch (err) {
+                    document.getElementById('mixSystemAudio').checked = false;
+                    mixSystemAudioEnabled = false;
+                    document.getElementById('sourceTargetContainer').classList.add('hidden');
+                }
+            }
+
+            function attachSystemAudioToGraph() {
+                if (!audioCtx || !systemStream) return;
+                try {
+                    if (sysSourceNode) { try { sysSourceNode.disconnect(); } catch(e){} }
+                    sysSourceNode = audioCtx.createMediaStreamSource(systemStream);
+                    sysGainNode = audioCtx.createGain();
+                    sysGainNode.gain.setValueAtTime(sysGainValue, audioCtx.currentTime);
+                    sysAnalyser = audioCtx.createAnalyser();
+
+                    sysSourceNode.connect(sysGainNode);
+                    sysGainNode.connect(sysAnalyser);
+                    if (window.audioDestination) sysGainNode.connect(window.audioDestination);
+                } catch (e) {}
+            }
+
+            // VUメーター更新ループ
+            function startVuMeters() {
+                const update = () => {
+                    if (micAnalyser) {
+                        const data = new Uint8Array(micAnalyser.frequencyBinCount);
+                        micAnalyser.getByteFrequencyData(data);
+                        const avg = data.reduce((a, b) => a + b, 0) / data.length;
+                        const pct = Math.min(100, Math.round((avg / 128) * 100));
+                        document.getElementById('micVuBar').style.width = pct + '%';
+                        document.getElementById('micVuText').innerText = pct + '%';
+                    }
+                    if (sysAnalyser) {
+                        const data = new Uint8Array(sysAnalyser.frequencyBinCount);
+                        sysAnalyser.getByteFrequencyData(data);
+                        const avg = data.reduce((a, b) => a + b, 0) / data.length;
+                        const pct = Math.min(100, Math.round((avg / 128) * 100));
+                        document.getElementById('sysVuBar').style.width = pct + '%';
+                        document.getElementById('sysVuText').innerText = pct + '%';
+                    }
+                    if (soloAnalyser) {
+                        const data = new Uint8Array(soloAnalyser.frequencyBinCount);
+                        soloAnalyser.getByteFrequencyData(data);
+                        const avg = data.reduce((a, b) => a + b, 0) / data.length;
+                        const pct = Math.min(100, Math.round((avg / 128) * 100));
+                        document.getElementById('soloVuBar').style.width = pct + '%';
+                        document.getElementById('soloVuText').innerText = pct + '%';
+                    }
+                    requestAnimationFrame(update);
+                };
+                update();
+            }
+            startVuMeters();
+
+            // エフェクトプロセッサー（ピッチ・速度・ビットクラッシュ風音質劣化処理）
+            function createEffectProcessor(ctx, isSolo = false) {
+                const bufferSize = 2048;
+                const node = ctx.createScriptProcessor(bufferSize, 1, 1);
+                node.onaudioprocess = function(e) {
+                    const input = e.inputBuffer.getChannelData(0);
+                    const output = e.outputBuffer.getChannelData(0);
+                    const currentPitch = isSolo ? soloPitchValue : pitchValue;
+                    const currentSpeed = isSolo ? 1.0 : speedValue;
+                    const currentQuality = isSolo ? soloQualityLevel : qualityLevel;
+
+                    const pitchRatio = Math.pow(2, currentPitch / 12);
+                    const totalRatio = currentSpeed * pitchRatio;
+                    
+                    // 音質変更値が高いほどサンプルホールド（間引き）を強くしてレトロ・電話風の荒い音質にする
+                    const step = currentQuality > 30 ? Math.max(1, Math.floor(currentQuality / 12)) : 1;
+                    let heldSample = 0;
+
+                    for (let i = 0; i < input.length; i++) {
+                        if (i % step === 0) {
+                            const index = Math.floor(i * totalRatio) % input.length;
+                            heldSample = input[index];
+                        }
+                        output[i] = heldSample;
+                    }
+                };
+                return node;
+            }
+
+            // ==========================================
+            // 1. スマホ送信トグル
+            // ==========================================
+            document.getElementById('btnStartTx').addEventListener('click', async () => {
+                const id = document.getElementById('roomId').value.trim();
+                const status = document.getElementById('statusTx');
+                const btn = document.getElementById('btnStartTx');
+
+                if (!id) { alert('合言葉を入力してください'); return; }
+
+                if (isTransmitting) {
+                    if (peer) { try { peer.destroy(); } catch(e){} }
+                    if (localStream) { localStream.getTracks().forEach(t => t.stop()); }
+                    if (audioCtx) { audioCtx.close(); }
+                    isTransmitting = false;
+                    btn.innerText = 'マイク送信を開始';
+                    btn.className = "w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                    status.innerText = '状態: 停止しました';
+                    return;
+                }
+
+                btn.disabled = true;
+                status.innerText = 'マイクを取得中...';
+
+                try {
+                    const keep = document.getElementById('keepAlive');
+                    keep.src = "data:audio/wav;base64,UklGRjIAAABXQVZFZm10IBIAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+                    keep.play().catch(() => {});
+
+                    localStream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, 
+                        video: false 
+                    });
+
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    if (audioCtx.state === 'suspended') { await audioCtx.resume(); }
+
+                    const micSource = audioCtx.createMediaStreamSource(localStream);
+                    
+                    // ローパスフィルタ（音質こもり効果）
+                    filterNode = audioCtx.createBiquadFilter();
+                    filterNode.type = 'lowpass';
+                    applyFilterFrequency(filterNode, qualityLevel);
+
+                    micGainNode = audioCtx.createGain();
+                    micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
+
+                    const destination = audioCtx.createMediaStreamDestination();
+                    const effectProcessor = createEffectProcessor(audioCtx, false);
+
+                    micSource.connect(filterNode);
+                    filterNode.connect(micGainNode);
+                    micGainNode.connect(effectProcessor);
+                    effectProcessor.connect(destination);
+
+                    status.innerText = '接続中...';
+                    if (peer) { try { peer.destroy(); } catch(e){} }
+
+                    peer = new Peer(peerConfig);
+
+                    peer.on('open', () => {
+                        status.innerText = 'PC側へ接続要求中...';
+                        const call = peer.call('rx-' + id, destination.stream);
+                        if (!call) {
+                            status.innerText = '❌ PC側（受信スタンバイ）が見つかりません';
+                            btn.disabled = false;
+                            return;
+                        }
+                        isTransmitting = true;
+                        btn.disabled = false;
+                        btn.innerText = 'マイク送信を停止';
+                        btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                        status.innerText = '🟢 マイク送信中！';
+                    });
+
+                    peer.on('error', (err) => {
+                        status.innerText = 'エラー: ' + err.type;
+                        btn.disabled = false;
+                    });
+                } catch (e) {
+                    status.innerText = '❌ マイク許可が必要です';
+                    btn.disabled = false;
+                }
+            });
+
+            // ==========================================
+            // 2. PC受信トグル
+            // ==========================================
+            document.getElementById('btnStartRx').addEventListener('click', async () => {
+                const id = document.getElementById('roomId').value.trim();
+                const status = document.getElementById('statusRx');
+                const btn = document.getElementById('btnStartRx');
+                const deviceId = document.getElementById('audioOutputSelect').value;
+                const audioEl = document.getElementById('remoteAudio');
+
+                if (!id) { alert('合言葉を入力してください'); return; }
+
+                if (isReceiving) {
+                    if (peer) { try { peer.destroy(); } catch(e){} }
+                    isReceiving = false;
+                    btn.innerText = '受信スタンバイを開始';
+                    btn.className = "w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                    status.innerText = '状態: 待機停止中';
+                    return;
+                }
+
+                btn.disabled = true;
+                status.innerText = '受信用ノードを準備中...';
+
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') { await audioCtx.resume(); }
+
+                if (peer) { try { peer.destroy(); } catch(e){} }
+
+                peer = new Peer('rx-' + id, peerConfig);
+
+                peer.on('open', () => {
+                    isReceiving = true;
+                    btn.disabled = false;
+                    btn.innerText = '受信を停止';
+                    btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                    status.innerText = '🟢 接続待ち中...（スマホ側で送信を開始してください）';
+                });
+
+                peer.on('call', (call) => {
+                    status.innerText = 'スマホ接続完了！音声処理中...';
+                    call.answer();
+
+                    call.on('stream', async (remoteStream) => {
+                        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+                        const micSource = audioCtx.createMediaStreamSource(remoteStream);
+                        micGainNode = audioCtx.createGain();
+                        micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
+                        micAnalyser = audioCtx.createAnalyser();
+
+                        micSource.connect(micGainNode);
+                        micGainNode.connect(micAnalyser);
+
+                        const dest = audioCtx.createMediaStreamDestination();
+                        window.audioDestination = dest;
+                        micGainNode.connect(dest);
+
+                        if (mixSystemAudioEnabled && systemStream) {
+                            attachSystemAudioToGraph();
+                        }
+
+                        audioEl.srcObject = dest.stream;
+                        try { await audioEl.play(); } catch (e) {}
+
+                        if (deviceId && typeof audioEl.setSinkId === 'function') {
+                            try { await audioEl.setSinkId(deviceId); } catch (e) {}
+                        }
+
+                        status.innerText = '🟢 接続完了！音声ミキシング再生中';
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    status.innerText = 'エラー: ' + err.type;
+                    btn.disabled = false;
+                });
+            });
+
+            // ==========================================
+            // 3. PC単体処理トグル（新規追加）
+            // ==========================================
+            document.getElementById('btnStartSolo').addEventListener('click', async () => {
+                const status = document.getElementById('statusSolo');
+                const btn = document.getElementById('btnStartSolo');
+                const inDeviceId = document.getElementById('soloInputSelect').value;
+                const outDeviceId = document.getElementById('soloOutputSelect').value;
+                const audioEl = document.getElementById('soloAudio');
+
+                if (isSoloActive) {
+                    if (soloStream) { soloStream.getTracks().forEach(t => t.stop()); }
+                    if (soloAudioCtx) { soloAudioCtx.close(); }
+                    soloAnalyser = null;
+                    isSoloActive = false;
+                    btn.innerText = 'PC単体処理を開始';
+                    btn.className = "w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                    status.innerText = '状態: 停止しました';
+                    return;
+                }
+
+                btn.disabled = true;
+                status.innerText = 'PC入力デバイスを起動中...';
+
+                try {
+                    const constraints = {
+                        audio: inDeviceId ? { deviceId: { exact: inDeviceId }, echoCancellation: false, noiseSuppression: false } : true,
+                        video: false
+                    };
+                    soloStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+                    soloAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    if (soloAudioCtx.state === 'suspended') { await soloAudioCtx.resume(); }
+
+                    const source = soloAudioCtx.createMediaStreamSource(soloStream);
+                    
+                    soloFilterNode = soloAudioCtx.createBiquadFilter();
+                    soloFilterNode.type = 'lowpass';
+                    applyFilterFrequency(soloFilterNode, soloQualityLevel);
+
+                    soloGainNode = soloAudioCtx.createGain();
+                    soloGainNode.gain.setValueAtTime(soloGainValue, soloAudioCtx.currentTime);
+
+                    soloAnalyser = soloAudioCtx.createAnalyser();
+                    const effectProcessor = createEffectProcessor(soloAudioCtx, true);
+                    const dest = soloAudioCtx.createMediaStreamDestination();
+
+                    source.connect(soloFilterNode);
+                    soloFilterNode.connect(soloGainNode);
+                    soloGainNode.connect(soloAnalyser);
+                    soloGainNode.connect(effectProcessor);
+                    effectProcessor.connect(dest);
+
+                    audioEl.srcObject = dest.stream;
+                    try { await audioEl.play(); } catch (e) {}
+
+                    if (outDeviceId && typeof audioEl.setSinkId === 'function') {
+                        try { await audioEl.setSinkId(outDeviceId); } catch (e) {}
+                    }
+
+                    isSoloActive = true;
+                    btn.disabled = false;
+                    btn.innerText = 'PC単体処理を停止';
+                    btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                    status.innerText = '🟢 PC単体処理 動作中！';
+                } catch (e) {
+                    status.innerText = '❌ デバイスの取得に失敗しました';
+                    btn.disabled = false;
+                }
+            });
+
+            // 出力先リアルタイム変更（受信モード & PC単体モード）
+            document.getElementById('audioOutputSelect').addEventListener('change', async (e) => {
+                const audioEl = document.getElementById('remoteAudio');
+                if (typeof audioEl.setSinkId === 'function') {
+                    try { await audioEl.setSinkId(e.target.value); } catch (e) {}
+                }
+            });
+
+            document.getElementById('soloOutputSelect').addEventListener('change', async (e) => {
+                const audioEl = document.getElementById('soloAudio');
+                if (typeof audioEl.setSinkId === 'function') {
+                    try { await audioEl.setSinkId(e.target.value); } catch (e) {}
+                }
+            });
+        });
+    </script>
+</body>
+</html>
