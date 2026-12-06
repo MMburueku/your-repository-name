@@ -3,7 +3,7 @@ html_code = r"""<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>マイク中継＆音質プロセッサー（100%最適・低遅延・クリーン無線版）</title>
+    <title>マイク中継＆音質プロセッサー（発話通過・低遅延・クリーン無線版）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
@@ -11,7 +11,7 @@ html_code = r"""<!DOCTYPE html>
 
     <div class="max-w-md w-full bg-slate-800 rounded-xl shadow-2xl p-6 border border-slate-700">
         <h1 class="text-xl font-bold mb-1 text-center text-indigo-400">マイク中継＆音質プロセッサー</h1>
-        <p class="text-xs text-slate-400 mb-5 text-center">超低遅延・ノイズ除去・ビットレート＆無線帯域調整</p>
+        <p class="text-xs text-slate-400 mb-5 text-center">超低遅延・発話クリア通過・ビットレート＆無線帯域調整</p>
 
         <!-- 3モード切り替えタブ -->
         <div class="grid grid-cols-3 gap-1.5 mb-5 bg-slate-900 p-1 rounded-lg">
@@ -40,7 +40,7 @@ html_code = r"""<!DOCTYPE html>
         <!-- ========================================== -->
         <div id="panelTx" class="space-y-4">
             <div class="text-xs text-slate-300 bg-indigo-950/40 border border-indigo-800/50 p-3 rounded-lg">
-                ※100%基準で自然な音量＆クリアな音質に調整済み。先にPC側で「受信スタンバイを開始」を押すとスムーズです。
+                ※話している声はしっかり通し、100%基準で自然な音量＆超低遅延に調整済み。先にPC側で「受信スタンバイを開始」を押すとスムーズです。
             </div>
 
             <!-- 音量増幅スライダー（100%がちょうどいい基準） -->
@@ -52,7 +52,7 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="gainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- ビットレート＆無線帯域調整（ノイズゼロ・100%で自然な明瞭さ） -->
+            <!-- ビットレート＆無線帯域調整 -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
                     <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線帯域</label>
@@ -76,7 +76,7 @@ html_code = r"""<!DOCTYPE html>
 
                 <div class="flex items-center justify-between pt-1 border-t border-slate-800">
                     <label class="text-xs font-semibold text-slate-300 cursor-pointer" for="noiseGateTx">
-                        🛡️ 無音ノイズカット（ノイズゲート）
+                        🛡️ 無音ノイズカット（発話時は全通）
                     </label>
                     <input type="checkbox" id="noiseGateTx" checked class="w-4 h-4 accent-emerald-500 cursor-pointer">
                 </div>
@@ -185,7 +185,7 @@ html_code = r"""<!DOCTYPE html>
         <!-- ========================================== -->
         <div id="panelSolo" class="space-y-4 hidden">
             <div class="text-xs text-slate-300 bg-emerald-950/40 border border-emerald-800/50 p-3 rounded-lg">
-                スマホを使わず、PCの入力デバイスをノイズ除去＆超低遅延で加工出力します。
+                スマホを使わず、PCの入力デバイスを発話クリア通過＆超低遅延で加工出力します。
             </div>
 
             <!-- 入力デバイス選択 -->
@@ -216,7 +216,7 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="soloGainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- ビットレート＆無線帯域調整（PC単体・ノイズゼロ・100%で自然な明瞭さ） -->
+            <!-- ビットレート＆無線帯域調整 -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
                     <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線帯域</label>
@@ -240,7 +240,7 @@ html_code = r"""<!DOCTYPE html>
 
                 <div class="flex items-center justify-between pt-1 border-t border-slate-800">
                     <label class="text-xs font-semibold text-slate-300 cursor-pointer" for="noiseGateSolo">
-                        🛡️ 無音ノイズカット（ノイズゲート）
+                        🛡️ 無音ノイズカット（発話時は全通）
                     </label>
                     <input type="checkbox" id="noiseGateSolo" checked class="w-4 h-4 accent-emerald-500 cursor-pointer">
                 </div>
@@ -305,7 +305,6 @@ html_code = r"""<!DOCTYPE html>
             let isReceiving = false;
             let isSoloActive = false;
             
-            // 100%で自然な音量になるよう実効ゲインカーブで調整（UI表示は100%のまま直感的に扱える）
             let micGainValue = 1.0;
             let sysGainValue = 1.0;
             let soloGainValue = 1.0;
@@ -337,7 +336,6 @@ html_code = r"""<!DOCTYPE html>
             }
 
             // 表示倍率（1.0 = 100%）から実際のゲイン値へ変換
-            // 100%でちょうどいい聞き取りやすい音量（約1.6倍相当）になり、それ以上も自然に伸びるカーブ
             function uiGainToActualGain(uiVal) {
                 if (uiVal <= 0) return 0;
                 if (uiVal <= 1.0) {
@@ -429,16 +427,14 @@ html_code = r"""<!DOCTYPE html>
                 return `${kbps} kbps (極低/無線帯域)`;
             }
 
-            // 100%基準で素直かつ明瞭に聞こえるフィルタ設定
             function applyRadioFilters(hpNode, peakNode, lpNode, val, ctx) {
                 if (!hpNode || !lpNode || !ctx) return;
                 const t = val / 100;
-                const hpFreq = 75 + (325 * t); // 100%時(t=0)は75Hzで低音のこもりを軽くカット
+                const hpFreq = 75 + (325 * t);
                 const lpFreq = 20000 * Math.pow(3000 / 20000, t);
                 hpNode.frequency.setTargetAtTime(hpFreq, ctx.currentTime, 0.01);
                 lpNode.frequency.setTargetAtTime(lpFreq, ctx.currentTime, 0.01);
                 if (peakNode) {
-                    // 100%時(t=0)は自然な平坦特性、ビットレートを下げたときのみ声の輪郭を補強
                     peakNode.frequency.setTargetAtTime(1800 + (400 * t), ctx.currentTime, 0.01);
                     peakNode.Q.setTargetAtTime(1.1, ctx.currentTime, 0.01);
                     peakNode.gain.setTargetAtTime(3.5 * t, ctx.currentTime, 0.01);
@@ -635,11 +631,12 @@ html_code = r"""<!DOCTYPE html>
             }
             startVuMeters();
 
-            // 100%基準で素直・クリア・超低遅延な処理ノード
+            // 話している声を確実に通しつつ、完全無音時は0へ落とす超低遅延処理ノード
             function createEffectProcessor(ctx, isSolo = false) {
                 const bufferSize = 512;
                 const node = ctx.createScriptProcessor(bufferSize, 1, 1);
                 let gateGain = 1.0;
+                let holdSamples = 0;
 
                 node.onaudioprocess = function(e) {
                     const input = e.inputBuffer.getChannelData(0);
@@ -661,12 +658,27 @@ html_code = r"""<!DOCTYPE html>
                         sumSq += input[i] * input[i];
                     }
                     const rms = Math.sqrt(sumSq / input.length);
-                    const targetGate = !gateOn || rms > 0.004 ? 1.0 : 0.0;
+
+                    // 低い発話レベル（rms > 0.0025）でもすぐ開き、約250msのホールドで語尾・息継ぎを通す
+                    if (!gateOn || rms > 0.0025) {
+                        holdSamples = Math.round(ctx.sampleRate * 0.25);
+                    } else if (holdSamples > 0) {
+                        holdSamples -= input.length;
+                    }
+
+                    const isActive = !gateOn || rms > 0.0025 || holdSamples > 0;
+                    const targetGate = isActive ? 1.0 : 0.0;
 
                     let heldSample = 0;
                     for (let i = 0; i < input.length; i++) {
-                        const coeff = targetGate > gateGain ? 0.04 : 0.002;
+                        const coeff = targetGate > gateGain ? 0.08 : 0.004;
                         gateGain += (targetGate - gateGain) * coeff;
+
+                        if (!isActive && gateGain < 0.0002) {
+                            gateGain = 0.0;
+                            output[i] = 0.0;
+                            continue;
+                        }
 
                         let sample;
                         if (isNeutral) {
@@ -683,7 +695,6 @@ html_code = r"""<!DOCTYPE html>
                             sample = heldSample;
                         }
 
-                        // 100%前後では原音のまま素通しし、0.92を超えたピークだけソフトに保護
                         const absVal = Math.abs(sample);
                         const softClipped = absVal > 0.92
                             ? Math.sign(sample) * (0.92 + 0.075 * Math.tanh((absVal - 0.92) / 0.075))
@@ -774,7 +785,7 @@ html_code = r"""<!DOCTYPE html>
                         btn.disabled = false;
                         btn.innerText = 'マイク送信を停止';
                         btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
-                        status.innerText = '🟢 マイク送信中（100%最適・超低遅延）！';
+                        status.innerText = '🟢 マイク送信中（発話クリア通過・超低遅延）！';
                     });
 
                     peer.on('error', (err) => {
@@ -940,7 +951,7 @@ html_code = r"""<!DOCTYPE html>
                     btn.disabled = false;
                     btn.innerText = 'PC単体処理を停止';
                     btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
-                    status.innerText = '🟢 PC単体処理 動作中（100%最適・超低遅延）！';
+                    status.innerText = '🟢 PC単体処理 動作中（発話クリア通過・超低遅延）！';
                 } catch (e) {
                     status.innerText = '❌ デバイスの取得に失敗しました';
                     btn.disabled = false;
@@ -970,4 +981,4 @@ html_code = r"""<!DOCTYPE html>
 with open("index.html", "w", encoding="utf-8") as f:
     f.write(html_code)
 
-print("Saved 100% tuned index.html successfully, size:", len(html_code))
+print("Saved speech-preserving index.html successfully, size:", len(html_code))
