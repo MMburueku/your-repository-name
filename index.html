@@ -3,7 +3,7 @@ html_code = r"""<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>マイク中継＆音質プロセッサー（音量明瞭化・低遅延・クリーン無線版）</title>
+    <title>マイク中継＆音質プロセッサー（100%最適・低遅延・クリーン無線版）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
@@ -40,10 +40,10 @@ html_code = r"""<!DOCTYPE html>
         <!-- ========================================== -->
         <div id="panelTx" class="space-y-4">
             <div class="text-xs text-slate-300 bg-indigo-950/40 border border-indigo-800/50 p-3 rounded-lg">
-                ※ノイズ除去・無音ゲート有効＆超低遅延設計。先にPC側で「受信スタンバイを開始」を押すとスムーズです。
+                ※100%基準で自然な音量＆クリアな音質に調整済み。先にPC側で「受信スタンバイを開始」を押すとスムーズです。
             </div>
 
-            <!-- 音量増幅スライダー -->
+            <!-- 音量増幅スライダー（100%がちょうどいい基準） -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
                 <div class="flex justify-between items-center mb-1">
                     <label class="text-xs font-semibold text-slate-300">🎤 マイク音量ブースト</label>
@@ -52,7 +52,7 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="gainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- ビットレート＆無線帯域調整（ノイズゼロ・明瞭維持） -->
+            <!-- ビットレート＆無線帯域調整（ノイズゼロ・100%で自然な明瞭さ） -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
                     <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線帯域</label>
@@ -207,7 +207,7 @@ html_code = r"""<!DOCTYPE html>
                 </div>
             </div>
 
-            <!-- 音量ブースト（PC単体） -->
+            <!-- 音量ブースト（PC単体・100%がちょうどいい基準） -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
                 <div class="flex justify-between items-center mb-1">
                     <label class="text-xs font-semibold text-slate-300">🔊 音量ブースト</label>
@@ -216,7 +216,7 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="soloGainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- ビットレート＆無線帯域調整（PC単体・ノイズゼロ・明瞭維持） -->
+            <!-- ビットレート＆無線帯域調整（PC単体・ノイズゼロ・100%で自然な明瞭さ） -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
                     <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線帯域</label>
@@ -305,14 +305,15 @@ html_code = r"""<!DOCTYPE html>
             let isReceiving = false;
             let isSoloActive = false;
             
+            // 100%で自然な音量になるよう実効ゲインカーブで調整（UI表示は100%のまま直感的に扱える）
             let micGainValue = 1.0;
             let sysGainValue = 1.0;
             let soloGainValue = 1.0;
             let speedValue = 1.0;
             let pitchValue = 0;
             let soloPitchValue = 0;
-            let qualityLevel = 0;      // 0〜100（低ビットレート帯域制限度合い）
-            let soloQualityLevel = 0;  // 0〜100（低ビットレート帯域制限度合い）
+            let qualityLevel = 0;
+            let soloQualityLevel = 0;
             let noiseGateTx = true;
             let noiseGateSolo = true;
             let mixSystemAudioEnabled = false;
@@ -333,6 +334,16 @@ html_code = r"""<!DOCTYPE html>
                 } catch (e) {
                     return new AudioContextClass();
                 }
+            }
+
+            // 表示倍率（1.0 = 100%）から実際のゲイン値へ変換
+            // 100%でちょうどいい聞き取りやすい音量（約1.6倍相当）になり、それ以上も自然に伸びるカーブ
+            function uiGainToActualGain(uiVal) {
+                if (uiVal <= 0) return 0;
+                if (uiVal <= 1.0) {
+                    return 1.6 * uiVal;
+                }
+                return 1.6 + (uiVal - 1.0) * 1.15;
             }
 
             // 3タブ切り替え制御
@@ -418,19 +429,19 @@ html_code = r"""<!DOCTYPE html>
                 return `${kbps} kbps (極低/無線帯域)`;
             }
 
-            // 子音・声の通りを保ちつつ無線帯域へ絞るフィルタ設定
+            // 100%基準で素直かつ明瞭に聞こえるフィルタ設定
             function applyRadioFilters(hpNode, peakNode, lpNode, val, ctx) {
                 if (!hpNode || !lpNode || !ctx) return;
                 const t = val / 100;
-                const hpFreq = 85 + (335 * t); // 85Hz 〜 420Hz（声の芯を残す）
-                const lpFreq = 20000 * Math.pow(2800 / 20000, t); // 20kHz 〜 2800Hz（こもりすぎを防止）
+                const hpFreq = 75 + (325 * t); // 100%時(t=0)は75Hzで低音のこもりを軽くカット
+                const lpFreq = 20000 * Math.pow(3000 / 20000, t);
                 hpNode.frequency.setTargetAtTime(hpFreq, ctx.currentTime, 0.01);
                 lpNode.frequency.setTargetAtTime(lpFreq, ctx.currentTime, 0.01);
                 if (peakNode) {
-                    // 1.7kHz〜2.2kHz付近を持ち上げて800%ブースト時も輪郭・聞き取りやすさを確保
-                    peakNode.frequency.setTargetAtTime(1750 + (450 * t), ctx.currentTime, 0.01);
-                    peakNode.Q.setTargetAtTime(1.2, ctx.currentTime, 0.01);
-                    peakNode.gain.setTargetAtTime(4.5 * t, ctx.currentTime, 0.01);
+                    // 100%時(t=0)は自然な平坦特性、ビットレートを下げたときのみ声の輪郭を補強
+                    peakNode.frequency.setTargetAtTime(1800 + (400 * t), ctx.currentTime, 0.01);
+                    peakNode.Q.setTargetAtTime(1.1, ctx.currentTime, 0.01);
+                    peakNode.gain.setTargetAtTime(3.5 * t, ctx.currentTime, 0.01);
                 }
             }
 
@@ -438,7 +449,9 @@ html_code = r"""<!DOCTYPE html>
             document.getElementById('gainSlider').addEventListener('input', (e) => {
                 micGainValue = parseFloat(e.target.value);
                 document.getElementById('gainValue').innerText = Math.round(micGainValue * 100) + '%';
-                if (micGainNode && audioCtx) micGainNode.gain.setTargetAtTime(micGainValue, audioCtx.currentTime, 0.01);
+                if (micGainNode && audioCtx) {
+                    micGainNode.gain.setTargetAtTime(uiGainToActualGain(micGainValue), audioCtx.currentTime, 0.01);
+                }
             });
 
             document.getElementById('bitrateSlider').addEventListener('input', (e) => {
@@ -479,7 +492,9 @@ html_code = r"""<!DOCTYPE html>
             document.getElementById('soloGainSlider').addEventListener('input', (e) => {
                 soloGainValue = parseFloat(e.target.value);
                 document.getElementById('soloGainValue').innerText = Math.round(soloGainValue * 100) + '%';
-                if (soloGainNode && soloAudioCtx) soloGainNode.gain.setTargetAtTime(soloGainValue, soloAudioCtx.currentTime, 0.01);
+                if (soloGainNode && soloAudioCtx) {
+                    soloGainNode.gain.setTargetAtTime(uiGainToActualGain(soloGainValue), soloAudioCtx.currentTime, 0.01);
+                }
             });
 
             document.getElementById('soloBitrateSlider').addEventListener('input', (e) => {
@@ -620,11 +635,11 @@ html_code = r"""<!DOCTYPE html>
             }
             startVuMeters();
 
-            // 800%ブースト時でも潰れにくく聞き取りやすい超低遅延処理ノード
+            // 100%基準で素直・クリア・超低遅延な処理ノード
             function createEffectProcessor(ctx, isSolo = false) {
                 const bufferSize = 512;
                 const node = ctx.createScriptProcessor(bufferSize, 1, 1);
-                let gateGain = 0.0;
+                let gateGain = 1.0;
 
                 node.onaudioprocess = function(e) {
                     const input = e.inputBuffer.getChannelData(0);
@@ -636,8 +651,8 @@ html_code = r"""<!DOCTYPE html>
 
                     const pitchRatio = Math.pow(2, currentPitch / 12);
                     const totalRatio = currentSpeed * pitchRatio;
-                    
-                    // 800%入力でも波形が平らに潰れすぎないよう、間引きと量子化を控えめにして子音・抑揚を保持
+                    const isNeutral = (currentPitch === 0 && currentSpeed === 1.0 && currentQuality === 0);
+
                     const step = currentQuality > 35 ? Math.max(1, Math.floor(currentQuality / 22)) : 1;
                     const quantLevels = currentQuality > 45 ? Math.max(64, Math.floor(512 - currentQuality * 3.5)) : 0;
 
@@ -646,27 +661,33 @@ html_code = r"""<!DOCTYPE html>
                         sumSq += input[i] * input[i];
                     }
                     const rms = Math.sqrt(sumSq / input.length);
-                    const targetGate = !gateOn || rms > 0.008 ? 1.0 : 0.0;
+                    const targetGate = !gateOn || rms > 0.004 ? 1.0 : 0.0;
 
                     let heldSample = 0;
                     for (let i = 0; i < input.length; i++) {
-                        const coeff = targetGate > gateGain ? 0.025 : 0.003;
+                        const coeff = targetGate > gateGain ? 0.04 : 0.002;
                         gateGain += (targetGate - gateGain) * coeff;
 
-                        if (i % step === 0) {
-                            const index = Math.floor(i * totalRatio) % input.length;
-                            let s = input[index];
-                            if (quantLevels > 0) {
-                                s = Math.round(s * quantLevels) / quantLevels;
+                        let sample;
+                        if (isNeutral) {
+                            sample = input[i];
+                        } else {
+                            if (i % step === 0) {
+                                const index = Math.floor(i * totalRatio) % input.length;
+                                let s = input[index];
+                                if (quantLevels > 0) {
+                                    s = Math.round(s * quantLevels) / quantLevels;
+                                }
+                                heldSample = s;
                             }
-                            heldSample = s;
+                            sample = heldSample;
                         }
 
-                        // ソフトニーなリミッター風カーブで800%時の過大クリップによる音割れ・聴きづらさを軽減
-                        const absVal = Math.abs(heldSample);
-                        const softClipped = absVal > 0.85
-                            ? Math.sign(heldSample) * (0.85 + 0.14 * Math.tanh((absVal - 0.85) / 0.14))
-                            : heldSample;
+                        // 100%前後では原音のまま素通しし、0.92を超えたピークだけソフトに保護
+                        const absVal = Math.abs(sample);
+                        const softClipped = absVal > 0.92
+                            ? Math.sign(sample) * (0.92 + 0.075 * Math.tanh((absVal - 0.92) / 0.075))
+                            : sample;
 
                         output[i] = Math.max(-1, Math.min(1, softClipped * gateGain));
                     }
@@ -724,7 +745,7 @@ html_code = r"""<!DOCTYPE html>
                     applyRadioFilters(highpassNode, midPeakNode, lowpassNode, qualityLevel, audioCtx);
 
                     micGainNode = audioCtx.createGain();
-                    micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
+                    micGainNode.gain.setValueAtTime(uiGainToActualGain(micGainValue), audioCtx.currentTime);
 
                     txDestination = audioCtx.createMediaStreamDestination();
                     const effectProcessor = createEffectProcessor(audioCtx, false);
@@ -753,7 +774,7 @@ html_code = r"""<!DOCTYPE html>
                         btn.disabled = false;
                         btn.innerText = 'マイク送信を停止';
                         btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
-                        status.innerText = '🟢 マイク送信中（超低遅延・高明瞭）！';
+                        status.innerText = '🟢 マイク送信中（100%最適・超低遅延）！';
                     });
 
                     peer.on('error', (err) => {
@@ -814,7 +835,7 @@ html_code = r"""<!DOCTYPE html>
 
                         const micSource = audioCtx.createMediaStreamSource(remoteStream);
                         micGainNode = audioCtx.createGain();
-                        micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
+                        micGainNode.gain.setValueAtTime(1.0, audioCtx.currentTime);
                         micAnalyser = audioCtx.createAnalyser();
                         micAnalyser.fftSize = 256;
 
@@ -893,7 +914,7 @@ html_code = r"""<!DOCTYPE html>
                     applyRadioFilters(soloHighpassNode, soloMidPeakNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
 
                     soloGainNode = soloAudioCtx.createGain();
-                    soloGainNode.gain.setValueAtTime(soloGainValue, soloAudioCtx.currentTime);
+                    soloGainNode.gain.setValueAtTime(uiGainToActualGain(soloGainValue), soloAudioCtx.currentTime);
 
                     soloAnalyser = soloAudioCtx.createAnalyser();
                     soloAnalyser.fftSize = 256;
@@ -918,8 +939,8 @@ html_code = r"""<!DOCTYPE html>
                     isSoloActive = true;
                     btn.disabled = false;
                     btn.innerText = 'PC単体処理を停止';
-                    btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-emerald-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
-                    status.innerText = '🟢 PC単体処理 動作中（超低遅延・高明瞭）！';
+                    btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                    status.innerText = '🟢 PC単体処理 動作中（100%最適・超低遅延）！';
                 } catch (e) {
                     status.innerText = '❌ デバイスの取得に失敗しました';
                     btn.disabled = false;
@@ -949,4 +970,4 @@ html_code = r"""<!DOCTYPE html>
 with open("index.html", "w", encoding="utf-8") as f:
     f.write(html_code)
 
-print("Saved improved clarity 800% index.html successfully, size:", len(html_code))
+print("Saved 100% tuned index.html successfully, size:", len(html_code))
