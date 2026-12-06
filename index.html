@@ -1,19 +1,17 @@
-<!DOCTYPE html>
+html_code = r"""<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>スマホマイク中継器＆PC単体オーディオプロセッサー</title>
-    <!-- Tailwind CSS -->
+    <title>マイク中継＆音質プロセッサー（無線・トランシーバー風対応版）</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS WebRTCライブラリ -->
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
 
     <div class="max-w-md w-full bg-slate-800 rounded-xl shadow-2xl p-6 border border-slate-700">
         <h1 class="text-xl font-bold mb-1 text-center text-indigo-400">マイク中継＆音質プロセッサー</h1>
-        <p class="text-xs text-slate-400 mb-5 text-center">スマホ連携・PC単体・音声抽出ミキサー対応</p>
+        <p class="text-xs text-slate-400 mb-5 text-center">スマホ連携・PC単体・無線風エフェクト対応</p>
 
         <!-- 3モード切り替えタブ -->
         <div class="grid grid-cols-3 gap-1.5 mb-5 bg-slate-900 p-1 rounded-lg">
@@ -42,7 +40,7 @@
         <!-- ========================================== -->
         <div id="panelTx" class="space-y-4">
             <div class="text-xs text-slate-300 bg-indigo-950/40 border border-indigo-800/50 p-3 rounded-lg">
-                ※PCと同じWi-Fiに接続して送信を開始してください。
+                ※PCと同じWi-Fiに接続して送信を開始してください。先にPC側で「受信スタンバイを開始」を押すとスムーズです。
             </div>
 
             <!-- 音量増幅スライダー -->
@@ -54,17 +52,34 @@
                 <input type="range" id="gainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- 音質変更スライダー（新規追加） -->
-            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
-                <div class="flex justify-between items-center mb-1">
-                    <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 電話/レトロ風）</label>
-                    <span id="qualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+            <!-- 無線・トランシーバー風プリセット＆調整 -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
+                <div class="flex justify-between items-center">
+                    <label class="text-xs font-semibold text-amber-300">📡 無線・トランシーバー風モード</label>
+                    <button type="button" id="btnRadioPresetTx" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">
+                        無線プリセット適用
+                    </button>
                 </div>
-                <input type="range" id="qualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
-                <div class="flex justify-between text-[10px] text-slate-500 mt-1">
-                    <span>クリア</span>
-                    <span>ラジオ風</span>
-                    <span>電話・ガビガビ</span>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 無線/電話風）</label>
+                        <span id="qualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+                    </div>
+                    <input type="range" id="qualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>クリア</span>
+                        <span>AM/FM無線風</span>
+                        <span>トランシーバー</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-semibold text-slate-300">⚡ 無線ノイズ・ザーザー感</label>
+                        <span id="staticValue" class="text-xs font-mono font-bold text-cyan-400">0%</span>
+                    </div>
+                    <input type="range" id="staticSlider" min="0" max="100" step="5" value="0" class="w-full accent-cyan-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                 </div>
             </div>
 
@@ -167,7 +182,7 @@
         </div>
 
         <!-- ========================================== -->
-        <!-- パネル3：PC単体モード（新規追加） -->
+        <!-- パネル3：PC単体モード -->
         <!-- ========================================== -->
         <div id="panelSolo" class="space-y-4 hidden">
             <div class="text-xs text-slate-300 bg-emerald-950/40 border border-emerald-800/50 p-3 rounded-lg">
@@ -202,17 +217,34 @@
                 <input type="range" id="soloGainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- 音質変更スライダー（PC単体） -->
-            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700">
-                <div class="flex justify-between items-center mb-1">
-                    <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 電話/レトロ風）</label>
-                    <span id="soloQualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+            <!-- 無線・トランシーバー風モード（PC単体） -->
+            <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
+                <div class="flex justify-between items-center">
+                    <label class="text-xs font-semibold text-amber-300">📡 無線・トランシーバー風モード</label>
+                    <button type="button" id="btnRadioPresetSolo" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">
+                        無線プリセット適用
+                    </button>
                 </div>
-                <input type="range" id="soloQualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
-                <div class="flex justify-between text-[10px] text-slate-500 mt-1">
-                    <span>クリア</span>
-                    <span>ラジオ風</span>
-                    <span>電話・ガビガビ</span>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 無線/電話風）</label>
+                        <span id="soloQualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+                    </div>
+                    <input type="range" id="soloQualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>クリア</span>
+                        <span>AM/FM無線風</span>
+                        <span>トランシーバー</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-semibold text-slate-300">⚡ 無線ノイズ・ザーザー感</label>
+                        <span id="soloStaticValue" class="text-xs font-mono font-bold text-cyan-400">0%</span>
+                    </div>
+                    <input type="range" id="soloStaticSlider" min="0" max="100" step="5" value="0" class="w-full accent-cyan-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                 </div>
             </div>
 
@@ -255,8 +287,10 @@
             let micGainNode = null;
             let sysGainNode = null;
             let soloGainNode = null;
-            let filterNode = null;
-            let soloFilterNode = null;
+            let highpassNode = null;
+            let lowpassNode = null;
+            let soloHighpassNode = null;
+            let soloLowpassNode = null;
             let micAnalyser = null;
             let sysAnalyser = null;
             let soloAnalyser = null;
@@ -277,9 +311,18 @@
             let soloPitchValue = 0;
             let qualityLevel = 0;      // 0〜100
             let soloQualityLevel = 0;  // 0〜100
+            let staticLevel = 0;       // 0〜100
+            let soloStaticLevel = 0;   // 0〜100
             let mixSystemAudioEnabled = false;
 
-            const peerConfig = { config: { iceServers: [] } };
+            const peerConfig = {
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' }
+                    ]
+                }
+            };
 
             // 3タブ切り替え制御
             const tabs = {
@@ -325,7 +368,6 @@
                     const inputs = devices.filter(d => d.kind === 'audioinput');
                     const outputs = devices.filter(d => d.kind === 'audiooutput');
 
-                    // 入力デバイスリスト（PC単体モード用）
                     soloInSelect.innerHTML = '';
                     inputs.forEach(d => {
                         const opt = document.createElement('option');
@@ -334,7 +376,6 @@
                         soloInSelect.appendChild(opt);
                     });
 
-                    // 出力デバイスリスト（受信モード & PC単体モード共通）
                     [rxOutSelect, soloOutSelect].forEach(sel => {
                         sel.innerHTML = '<option value="">(デフォルト出力)</option>';
                         outputs.forEach(d => {
@@ -351,19 +392,21 @@
                 }
             }
 
-            // 音質変更ラベル＆フィルタ周波数計算
+            // 音質変更ラベル＆無線帯域フィルタ計算（ハイパス＋ローパスで無線帯域へ絞る）
             function getQualityText(val) {
                 if (val === 0) return '高音質 (標準)';
-                if (val <= 35) return `ややこもり (${val}%)`;
-                if (val <= 70) return `ラジオ風 (${val}%)`;
-                return `電話・ガビガビ (${val}%)`;
+                if (val <= 35) return `やや無線風 (${val}%)`;
+                if (val <= 70) return `AM/FM無線風 (${val}%)`;
+                return `トランシーバー (${val}%)`;
             }
 
-            function applyFilterFrequency(filter, val) {
-                if (!filter) return;
-                // 0のときは20000Hz（素通し）、100のときは800Hz（電話風のこもった音）へ対数的に変化
-                const freq = 20000 * Math.pow(800 / 20000, val / 100);
-                filter.frequency.value = freq;
+            function applyRadioFilters(hpNode, lpNode, val, ctx) {
+                if (!hpNode || !lpNode || !ctx) return;
+                // 無線らしい帯域制限（高音質時は 80Hz〜20000Hz、最大時は 450Hz〜2400Hz のトランシーバー帯域へ）
+                const hpFreq = 80 + (370 * (val / 100));
+                const lpFreq = 20000 * Math.pow(2400 / 20000, val / 100);
+                hpNode.frequency.setValueAtTime(hpFreq, ctx.currentTime);
+                lpNode.frequency.setValueAtTime(lpFreq, ctx.currentTime);
             }
 
             // 送信側スライダー群
@@ -376,7 +419,22 @@
             document.getElementById('qualitySlider').addEventListener('input', (e) => {
                 qualityLevel = parseInt(e.target.value);
                 document.getElementById('qualityValue').innerText = getQualityText(qualityLevel);
-                applyFilterFrequency(filterNode, qualityLevel);
+                applyRadioFilters(highpassNode, lowpassNode, qualityLevel, audioCtx);
+            });
+
+            document.getElementById('staticSlider').addEventListener('input', (e) => {
+                staticLevel = parseInt(e.target.value);
+                document.getElementById('staticValue').innerText = staticLevel + '%';
+            });
+
+            document.getElementById('btnRadioPresetTx').addEventListener('click', () => {
+                qualityLevel = 80;
+                staticLevel = 25;
+                document.getElementById('qualitySlider').value = qualityLevel;
+                document.getElementById('staticSlider').value = staticLevel;
+                document.getElementById('qualityValue').innerText = getQualityText(qualityLevel);
+                document.getElementById('staticValue').innerText = staticLevel + '%';
+                applyRadioFilters(highpassNode, lowpassNode, qualityLevel, audioCtx);
             });
 
             document.getElementById('speedSlider').addEventListener('input', (e) => {
@@ -404,7 +462,22 @@
             document.getElementById('soloQualitySlider').addEventListener('input', (e) => {
                 soloQualityLevel = parseInt(e.target.value);
                 document.getElementById('soloQualityValue').innerText = getQualityText(soloQualityLevel);
-                applyFilterFrequency(soloFilterNode, soloQualityLevel);
+                applyRadioFilters(soloHighpassNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
+            });
+
+            document.getElementById('soloStaticSlider').addEventListener('input', (e) => {
+                soloStaticLevel = parseInt(e.target.value);
+                document.getElementById('soloStaticValue').innerText = soloStaticLevel + '%';
+            });
+
+            document.getElementById('btnRadioPresetSolo').addEventListener('click', () => {
+                soloQualityLevel = 80;
+                soloStaticLevel = 25;
+                document.getElementById('soloQualitySlider').value = soloQualityLevel;
+                document.getElementById('soloStaticSlider').value = soloStaticLevel;
+                document.getElementById('soloQualityValue').innerText = getQualityText(soloQualityLevel);
+                document.getElementById('soloStaticValue').innerText = soloStaticLevel + '%';
+                applyRadioFilters(soloHighpassNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
             });
 
             document.querySelectorAll('.solo-preset-btn').forEach(btn => {
@@ -525,7 +598,7 @@
             }
             startVuMeters();
 
-            // エフェクトプロセッサー（ピッチ・速度・ビットクラッシュ風音質劣化処理）
+            // エフェクトプロセッサー（ピッチ・速度・無線ビットクラッシュ＆ザーザーノイズ重畳）
             function createEffectProcessor(ctx, isSolo = false) {
                 const bufferSize = 2048;
                 const node = ctx.createScriptProcessor(bufferSize, 1, 1);
@@ -535,12 +608,13 @@
                     const currentPitch = isSolo ? soloPitchValue : pitchValue;
                     const currentSpeed = isSolo ? 1.0 : speedValue;
                     const currentQuality = isSolo ? soloQualityLevel : qualityLevel;
+                    const currentStatic = isSolo ? soloStaticLevel : staticLevel;
 
                     const pitchRatio = Math.pow(2, currentPitch / 12);
                     const totalRatio = currentSpeed * pitchRatio;
                     
-                    // 音質変更値が高いほどサンプルホールド（間引き）を強くしてレトロ・電話風の荒い音質にする
-                    const step = currentQuality > 30 ? Math.max(1, Math.floor(currentQuality / 12)) : 1;
+                    const step = currentQuality > 25 ? Math.max(1, Math.floor(currentQuality / 12)) : 1;
+                    const noiseAmp = (currentStatic / 100) * 0.08;
                     let heldSample = 0;
 
                     for (let i = 0; i < input.length; i++) {
@@ -548,7 +622,10 @@
                             const index = Math.floor(i * totalRatio) % input.length;
                             heldSample = input[index];
                         }
-                        output[i] = heldSample;
+                        // 軽いソフトクリップで無線アンプ風の張り付き感を演出
+                        const driven = Math.tanh(heldSample * (1 + currentQuality / 45));
+                        const noise = noiseAmp > 0 ? (Math.random() * 2 - 1) * noiseAmp : 0;
+                        output[i] = driven + noise;
                     }
                 };
                 return node;
@@ -593,10 +670,12 @@
 
                     const micSource = audioCtx.createMediaStreamSource(localStream);
                     
-                    // ローパスフィルタ（音質こもり効果）
-                    filterNode = audioCtx.createBiquadFilter();
-                    filterNode.type = 'lowpass';
-                    applyFilterFrequency(filterNode, qualityLevel);
+                    highpassNode = audioCtx.createBiquadFilter();
+                    highpassNode.type = 'highpass';
+
+                    lowpassNode = audioCtx.createBiquadFilter();
+                    lowpassNode.type = 'lowpass';
+                    applyRadioFilters(highpassNode, lowpassNode, qualityLevel, audioCtx);
 
                     micGainNode = audioCtx.createGain();
                     micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
@@ -604,8 +683,9 @@
                     const destination = audioCtx.createMediaStreamDestination();
                     const effectProcessor = createEffectProcessor(audioCtx, false);
 
-                    micSource.connect(filterNode);
-                    filterNode.connect(micGainNode);
+                    micSource.connect(highpassNode);
+                    highpassNode.connect(lowpassNode);
+                    lowpassNode.connect(micGainNode);
                     micGainNode.connect(effectProcessor);
                     effectProcessor.connect(destination);
 
@@ -719,7 +799,7 @@
             });
 
             // ==========================================
-            // 3. PC単体処理トグル（新規追加）
+            // 3. PC単体処理トグル
             // ==========================================
             document.getElementById('btnStartSolo').addEventListener('click', async () => {
                 const status = document.getElementById('statusSolo');
@@ -754,9 +834,12 @@
 
                     const source = soloAudioCtx.createMediaStreamSource(soloStream);
                     
-                    soloFilterNode = soloAudioCtx.createBiquadFilter();
-                    soloFilterNode.type = 'lowpass';
-                    applyFilterFrequency(soloFilterNode, soloQualityLevel);
+                    soloHighpassNode = soloAudioCtx.createBiquadFilter();
+                    soloHighpassNode.type = 'highpass';
+
+                    soloLowpassNode = soloAudioCtx.createBiquadFilter();
+                    soloLowpassNode.type = 'lowpass';
+                    applyRadioFilters(soloHighpassNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
 
                     soloGainNode = soloAudioCtx.createGain();
                     soloGainNode.gain.setValueAtTime(soloGainValue, soloAudioCtx.currentTime);
@@ -765,8 +848,9 @@
                     const effectProcessor = createEffectProcessor(soloAudioCtx, true);
                     const dest = soloAudioCtx.createMediaStreamDestination();
 
-                    source.connect(soloFilterNode);
-                    soloFilterNode.connect(soloGainNode);
+                    source.connect(soloHighpassNode);
+                    soloHighpassNode.connect(soloLowpassNode);
+                    soloLowpassNode.connect(soloGainNode);
                     soloGainNode.connect(soloAnalyser);
                     soloGainNode.connect(effectProcessor);
                     effectProcessor.connect(dest);
@@ -781,7 +865,7 @@
                     isSoloActive = true;
                     btn.disabled = false;
                     btn.innerText = 'PC単体処理を停止';
-                    btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
+                    btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-emerald-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
                     status.innerText = '🟢 PC単体処理 動作中！';
                 } catch (e) {
                     status.innerText = '❌ デバイスの取得に失敗しました';
@@ -807,3 +891,9 @@
     </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_code)
+
+print("Saved index.html successfully, size:", len(html_code))
