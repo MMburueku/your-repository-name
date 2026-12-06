@@ -3,7 +3,7 @@ html_code = r"""<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>マイク中継＆音質プロセッサー（ビットレート調整・リアル無線対応版）</title>
+    <title>マイク中継＆音質プロセッサー（低遅延・クリーン無線版）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
@@ -11,7 +11,7 @@ html_code = r"""<!DOCTYPE html>
 
     <div class="max-w-md w-full bg-slate-800 rounded-xl shadow-2xl p-6 border border-slate-700">
         <h1 class="text-xl font-bold mb-1 text-center text-indigo-400">マイク中継＆音質プロセッサー</h1>
-        <p class="text-xs text-slate-400 mb-5 text-center">スマホ連携・PC単体・ビットレート＆無線エフェクト対応</p>
+        <p class="text-xs text-slate-400 mb-5 text-center">超低遅延・ノイズ除去・ビットレート＆無線帯域調整</p>
 
         <!-- 3モード切り替えタブ -->
         <div class="grid grid-cols-3 gap-1.5 mb-5 bg-slate-900 p-1 rounded-lg">
@@ -40,7 +40,7 @@ html_code = r"""<!DOCTYPE html>
         <!-- ========================================== -->
         <div id="panelTx" class="space-y-4">
             <div class="text-xs text-slate-300 bg-indigo-950/40 border border-indigo-800/50 p-3 rounded-lg">
-                ※PCと同じWi-Fiに接続して送信を開始してください。先にPC側で「受信スタンバイを開始」を押すとスムーズです。
+                ※ノイズ除去・無音ゲート有効＆超低遅延設計。先にPC側で「受信スタンバイを開始」を押すとスムーズです。
             </div>
 
             <!-- 音量増幅スライダー -->
@@ -52,12 +52,12 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="gainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- ビットレート＆無線・トランシーバー風プリセット＆調整 -->
+            <!-- ビットレート＆無線帯域調整（ノイズゼロ） -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
-                    <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線・トランシーバー風</label>
+                    <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線帯域</label>
                     <button type="button" id="btnRadioPresetTx" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">
-                        無線プリセット適用
+                        無線帯域プリセット
                     </button>
                 </div>
 
@@ -69,29 +69,16 @@ html_code = r"""<!DOCTYPE html>
                     <input type="range" id="bitrateSlider" min="0" max="100" step="2" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                     <div class="flex justify-between text-[10px] text-slate-500 mt-1">
                         <span>320kbps (クリア)</span>
-                        <span>64kbps (無線)</span>
-                        <span>8kbps (極低/無線)</span>
+                        <span>64kbps (無線帯域)</span>
+                        <span>8kbps (極低/無線帯域)</span>
                     </div>
                 </div>
 
-                <div>
-                    <div class="flex justify-between items-center mb-1">
-                        <label class="text-xs font-semibold text-slate-300">⚡ 無線ノイズ・ザーザー感</label>
-                        <span id="staticValue" class="text-xs font-mono font-bold text-cyan-400">0%</span>
-                    </div>
-                    <input type="range" id="staticSlider" min="0" max="100" step="5" value="0" class="w-full accent-cyan-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
-                </div>
-
-                <div class="pt-1 border-t border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs font-semibold text-slate-300 cursor-pointer" for="squelchToggleTx">
-                            🔇 スケルチ＆送信テール（プツッ / ザーッ）
-                        </label>
-                        <input type="checkbox" id="squelchToggleTx" class="w-4 h-4 accent-amber-500 cursor-pointer">
-                    </div>
-                    <button type="button" id="btnSquelchBurstTx" class="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-amber-200 text-[11px] font-bold transition">
-                        📶 スケルチ解除音（ザーッ・プツッ）を鳴らす
-                    </button>
+                <div class="flex items-center justify-between pt-1 border-t border-slate-800">
+                    <label class="text-xs font-semibold text-slate-300 cursor-pointer" for="noiseGateTx">
+                        🛡️ 無音ノイズカット（ノイズゲート）
+                    </label>
+                    <input type="checkbox" id="noiseGateTx" checked class="w-4 h-4 accent-emerald-500 cursor-pointer">
                 </div>
             </div>
 
@@ -129,7 +116,7 @@ html_code = r"""<!DOCTYPE html>
         <!-- ========================================== -->
         <div id="panelRx" class="space-y-4 hidden">
             <div class="text-xs text-slate-300 bg-indigo-950/40 border border-indigo-800/50 p-3 rounded-lg">
-                スマホからの音声を受信し、PC内のタブ・アプリ音と合成して出力します。
+                スマホからの音声を超低遅延で受信し、PC内のタブ・アプリ音と合成して出力します。
             </div>
 
             <!-- リアルタイムVUメーター -->
@@ -198,7 +185,7 @@ html_code = r"""<!DOCTYPE html>
         <!-- ========================================== -->
         <div id="panelSolo" class="space-y-4 hidden">
             <div class="text-xs text-slate-300 bg-emerald-950/40 border border-emerald-800/50 p-3 rounded-lg">
-                スマホを使わず、PCの入力デバイス（マイク・ステレオミキサー等）のビットレート・音量を加工して出力します。
+                スマホを使わず、PCの入力デバイスをノイズ除去＆超低遅延で加工出力します。
             </div>
 
             <!-- 入力デバイス選択 -->
@@ -229,12 +216,12 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="soloGainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- ビットレート＆無線・トランシーバー風モード（PC単体） -->
+            <!-- ビットレート＆無線帯域調整（PC単体・ノイズゼロ） -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
-                    <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線・トランシーバー風</label>
+                    <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線帯域</label>
                     <button type="button" id="btnRadioPresetSolo" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">
-                        無線プリセット適用
+                        無線帯域プリセット
                     </button>
                 </div>
 
@@ -246,29 +233,16 @@ html_code = r"""<!DOCTYPE html>
                     <input type="range" id="soloBitrateSlider" min="0" max="100" step="2" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                     <div class="flex justify-between text-[10px] text-slate-500 mt-1">
                         <span>320kbps (クリア)</span>
-                        <span>64kbps (無線)</span>
-                        <span>8kbps (極低/無線)</span>
+                        <span>64kbps (無線帯域)</span>
+                        <span>8kbps (極低/無線帯域)</span>
                     </div>
                 </div>
 
-                <div>
-                    <div class="flex justify-between items-center mb-1">
-                        <label class="text-xs font-semibold text-slate-300">⚡ 無線ノイズ・ザーザー感</label>
-                        <span id="soloStaticValue" class="text-xs font-mono font-bold text-cyan-400">0%</span>
-                    </div>
-                    <input type="range" id="soloStaticSlider" min="0" max="100" step="5" value="0" class="w-full accent-cyan-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
-                </div>
-
-                <div class="pt-1 border-t border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs font-semibold text-slate-300 cursor-pointer" for="squelchToggleSolo">
-                            🔇 スケルチ＆送信テール（プツッ / ザーッ）
-                        </label>
-                        <input type="checkbox" id="squelchToggleSolo" class="w-4 h-4 accent-amber-500 cursor-pointer">
-                    </div>
-                    <button type="button" id="btnSquelchBurstSolo" class="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-amber-200 text-[11px] font-bold transition">
-                        📶 スケルチ解除音（ザーッ・プツッ）を鳴らす
-                    </button>
+                <div class="flex items-center justify-between pt-1 border-t border-slate-800">
+                    <label class="text-xs font-semibold text-slate-300 cursor-pointer" for="noiseGateSolo">
+                        🛡️ 無音ノイズカット（ノイズゲート）
+                    </label>
+                    <input type="checkbox" id="noiseGateSolo" checked class="w-4 h-4 accent-emerald-500 cursor-pointer">
                 </div>
             </div>
 
@@ -337,20 +311,11 @@ html_code = r"""<!DOCTYPE html>
             let speedValue = 1.0;
             let pitchValue = 0;
             let soloPitchValue = 0;
-            let qualityLevel = 0;      // 0〜100（低ビットレート化度合い）
-            let soloQualityLevel = 0;  // 0〜100（低ビットレート化度合い）
-            let staticLevel = 0;       // 0〜100
-            let soloStaticLevel = 0;   // 0〜100
-            let squelchEnabledTx = false;
-            let squelchEnabledSolo = false;
+            let qualityLevel = 0;      // 0〜100（低ビットレート帯域制限度合い）
+            let soloQualityLevel = 0;  // 0〜100（低ビットレート帯域制限度合い）
+            let noiseGateTx = true;
+            let noiseGateSolo = true;
             let mixSystemAudioEnabled = false;
-
-            let txVoiceActive = false;
-            let txHangoverFrames = 0;
-            let soloVoiceActive = false;
-            let soloHangoverFrames = 0;
-            let squelchBurstRemainingTx = 0;
-            let squelchBurstRemainingSolo = 0;
 
             const peerConfig = {
                 config: {
@@ -360,6 +325,16 @@ html_code = r"""<!DOCTYPE html>
                     ]
                 }
             };
+
+            // 低遅延AudioContext生成ヘルパー（latencyHint: 'interactive'）
+            function createLowLatencyContext() {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                try {
+                    return new AudioContextClass({ latencyHint: 'interactive' });
+                } catch (e) {
+                    return new AudioContextClass();
+                }
+            }
 
             // 3タブ切り替え制御
             const tabs = {
@@ -439,57 +414,30 @@ html_code = r"""<!DOCTYPE html>
                 const kbps = sliderToKbps(val);
                 if (val === 0) return `${kbps} kbps (高音質)`;
                 if (kbps >= 128) return `${kbps} kbps (標準)`;
-                if (kbps >= 48) return `${kbps} kbps (無線風)`;
-                if (kbps >= 16) return `${kbps} kbps (低ビットレート無線)`;
-                return `${kbps} kbps (極低/トランシーバー)`;
+                if (kbps >= 48) return `${kbps} kbps (無線帯域)`;
+                if (kbps >= 16) return `${kbps} kbps (低ビットレート)`;
+                return `${kbps} kbps (極低/無線帯域)`;
             }
 
             function applyRadioFilters(hpNode, peakNode, lpNode, val, ctx) {
                 if (!hpNode || !lpNode || !ctx) return;
                 const t = val / 100;
-                const hpFreq = 90 + (510 * t);
+                const hpFreq = 95 + (505 * t);
                 const lpFreq = 20000 * Math.pow(1900 / 20000, t);
-                hpNode.frequency.setValueAtTime(hpFreq, ctx.currentTime);
-                lpNode.frequency.setValueAtTime(lpFreq, ctx.currentTime);
+                hpNode.frequency.setTargetAtTime(hpFreq, ctx.currentTime, 0.01);
+                lpNode.frequency.setTargetAtTime(lpFreq, ctx.currentTime, 0.01);
                 if (peakNode) {
-                    peakNode.frequency.setValueAtTime(1350, ctx.currentTime);
-                    peakNode.Q.setValueAtTime(1.8, ctx.currentTime);
-                    peakNode.gain.setValueAtTime(7.5 * t, ctx.currentTime);
+                    peakNode.frequency.setTargetAtTime(1350, ctx.currentTime, 0.01);
+                    peakNode.Q.setTargetAtTime(1.6, ctx.currentTime, 0.01);
+                    peakNode.gain.setTargetAtTime(6.0 * t, ctx.currentTime, 0.01);
                 }
-            }
-
-            // 手動スケルチ解除音（PTT押下/解放時の「ザーッ・プツッ」）生成
-            function triggerSquelchBurst(ctx, destNode, staticPct) {
-                if (!ctx || !destNode) return;
-                const sampleRate = ctx.sampleRate || 48000;
-                const duration = 0.14;
-                const length = Math.floor(sampleRate * duration);
-                const buffer = ctx.createBuffer(1, length, sampleRate);
-                const data = buffer.getChannelData(0);
-
-                const intensity = Math.max(0.25, (staticPct / 100) * 0.9);
-                let prev = 0;
-                for (let i = 0; i < length; i++) {
-                    const progress = i / length;
-                    const white = Math.random() * 2 - 1;
-                    const filtered = white - prev * 0.65;
-                    prev = white;
-                    const env = progress < 0.15 ? (progress / 0.15) : Math.pow(1 - ((progress - 0.15) / 0.85), 1.6);
-                    const click = (i === 0 || i === length - 1) ? 0.35 : 0;
-                    data[i] = (filtered * intensity + click) * env * 0.55;
-                }
-
-                const src = ctx.createBufferSource();
-                src.buffer = buffer;
-                src.connect(destNode);
-                src.start();
             }
 
             // 送信側スライダー群
             document.getElementById('gainSlider').addEventListener('input', (e) => {
                 micGainValue = parseFloat(e.target.value);
                 document.getElementById('gainValue').innerText = Math.round(micGainValue * 100) + '%';
-                if (micGainNode && audioCtx) micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
+                if (micGainNode && audioCtx) micGainNode.gain.setTargetAtTime(micGainValue, audioCtx.currentTime, 0.01);
             });
 
             document.getElementById('bitrateSlider').addEventListener('input', (e) => {
@@ -498,33 +446,16 @@ html_code = r"""<!DOCTYPE html>
                 applyRadioFilters(highpassNode, midPeakNode, lowpassNode, qualityLevel, audioCtx);
             });
 
-            document.getElementById('staticSlider').addEventListener('input', (e) => {
-                staticLevel = parseInt(e.target.value);
-                document.getElementById('staticValue').innerText = staticLevel + '%';
-            });
-
-            document.getElementById('squelchToggleTx').addEventListener('change', (e) => {
-                squelchEnabledTx = e.target.checked;
-                txVoiceActive = false;
-                txHangoverFrames = 0;
-            });
-
-            document.getElementById('btnSquelchBurstTx').addEventListener('click', () => {
-                squelchBurstRemainingTx = Math.max(squelchBurstRemainingTx, 6500);
-                if (audioCtx && txDestination) {
-                    triggerSquelchBurst(audioCtx, txDestination, staticLevel);
-                }
+            document.getElementById('noiseGateTx').addEventListener('change', (e) => {
+                noiseGateTx = e.target.checked;
             });
 
             document.getElementById('btnRadioPresetTx').addEventListener('click', () => {
-                qualityLevel = 90;
-                staticLevel = 35;
-                squelchEnabledTx = true;
+                qualityLevel = 84;
+                noiseGateTx = true;
                 document.getElementById('bitrateSlider').value = qualityLevel;
-                document.getElementById('staticSlider').value = staticLevel;
-                document.getElementById('squelchToggleTx').checked = true;
+                document.getElementById('noiseGateTx').checked = true;
                 document.getElementById('bitrateValue').innerText = getBitrateText(qualityLevel);
-                document.getElementById('staticValue').innerText = staticLevel + '%';
                 applyRadioFilters(highpassNode, midPeakNode, lowpassNode, qualityLevel, audioCtx);
             });
 
@@ -547,7 +478,7 @@ html_code = r"""<!DOCTYPE html>
             document.getElementById('soloGainSlider').addEventListener('input', (e) => {
                 soloGainValue = parseFloat(e.target.value);
                 document.getElementById('soloGainValue').innerText = Math.round(soloGainValue * 100) + '%';
-                if (soloGainNode && soloAudioCtx) soloGainNode.gain.setValueAtTime(soloGainValue, soloAudioCtx.currentTime);
+                if (soloGainNode && soloAudioCtx) soloGainNode.gain.setTargetAtTime(soloGainValue, soloAudioCtx.currentTime, 0.01);
             });
 
             document.getElementById('soloBitrateSlider').addEventListener('input', (e) => {
@@ -556,33 +487,16 @@ html_code = r"""<!DOCTYPE html>
                 applyRadioFilters(soloHighpassNode, soloMidPeakNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
             });
 
-            document.getElementById('soloStaticSlider').addEventListener('input', (e) => {
-                soloStaticLevel = parseInt(e.target.value);
-                document.getElementById('soloStaticValue').innerText = soloStaticLevel + '%';
-            });
-
-            document.getElementById('squelchToggleSolo').addEventListener('change', (e) => {
-                squelchEnabledSolo = e.target.checked;
-                soloVoiceActive = false;
-                soloHangoverFrames = 0;
-            });
-
-            document.getElementById('btnSquelchBurstSolo').addEventListener('click', () => {
-                squelchBurstRemainingSolo = Math.max(squelchBurstRemainingSolo, 6500);
-                if (soloAudioCtx && soloDestination) {
-                    triggerSquelchBurst(soloAudioCtx, soloDestination, soloStaticLevel);
-                }
+            document.getElementById('noiseGateSolo').addEventListener('change', (e) => {
+                noiseGateSolo = e.target.checked;
             });
 
             document.getElementById('btnRadioPresetSolo').addEventListener('click', () => {
-                soloQualityLevel = 90;
-                soloStaticLevel = 35;
-                squelchEnabledSolo = true;
+                soloQualityLevel = 84;
+                noiseGateSolo = true;
                 document.getElementById('soloBitrateSlider').value = soloQualityLevel;
-                document.getElementById('soloStaticSlider').value = soloStaticLevel;
-                document.getElementById('squelchToggleSolo').checked = true;
+                document.getElementById('noiseGateSolo').checked = true;
                 document.getElementById('soloBitrateValue').innerText = getBitrateText(soloQualityLevel);
-                document.getElementById('soloStaticValue').innerText = soloStaticLevel + '%';
                 applyRadioFilters(soloHighpassNode, soloMidPeakNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
             });
 
@@ -600,7 +514,7 @@ html_code = r"""<!DOCTYPE html>
             document.getElementById('sysGainSlider').addEventListener('input', (e) => {
                 sysGainValue = parseFloat(e.target.value);
                 document.getElementById('sysGainValue').innerText = Math.round(sysGainValue * 100) + '%';
-                if (sysGainNode && audioCtx) sysGainNode.gain.setValueAtTime(sysGainValue, audioCtx.currentTime);
+                if (sysGainNode && audioCtx) sysGainNode.gain.setTargetAtTime(sysGainValue, audioCtx.currentTime, 0.01);
             });
 
             // PC側ミックス設定
@@ -625,7 +539,7 @@ html_code = r"""<!DOCTYPE html>
             async function selectAudioSource() {
                 try {
                     const rawStream = await navigator.mediaDevices.getDisplayMedia({ 
-                        audio: { autoGainControl: false, echoCancellation: false, noiseSuppression: false }, 
+                        audio: { autoGainControl: false, echoCancellation: false, noiseSuppression: true }, 
                         video: true 
                     });
 
@@ -664,6 +578,7 @@ html_code = r"""<!DOCTYPE html>
                     sysGainNode = audioCtx.createGain();
                     sysGainNode.gain.setValueAtTime(sysGainValue, audioCtx.currentTime);
                     sysAnalyser = audioCtx.createAnalyser();
+                    sysAnalyser.fftSize = 256;
 
                     sysSourceNode.connect(sysGainNode);
                     sysGainNode.connect(sysAnalyser);
@@ -704,12 +619,11 @@ html_code = r"""<!DOCTYPE html>
             }
             startVuMeters();
 
-            // エフェクトプロセッサー（ビットレート反映のサンプル間引き＆量子化・無線フェージング・スケルチ）
+            // 超低遅延（バッファ512サンプル≒約10.7ms@48kHz）・ノイズレス処理ノード
             function createEffectProcessor(ctx, isSolo = false) {
-                const bufferSize = 2048;
+                const bufferSize = 512;
                 const node = ctx.createScriptProcessor(bufferSize, 1, 1);
-                let phase = 0;
-                let prevNoise = 0;
+                let gateGain = 0.0;
 
                 node.onaudioprocess = function(e) {
                     const input = e.inputBuffer.getChannelData(0);
@@ -717,91 +631,40 @@ html_code = r"""<!DOCTYPE html>
                     const currentPitch = isSolo ? soloPitchValue : pitchValue;
                     const currentSpeed = isSolo ? 1.0 : speedValue;
                     const currentQuality = isSolo ? soloQualityLevel : qualityLevel;
-                    const currentStatic = isSolo ? soloStaticLevel : staticLevel;
-                    const squelchOn = isSolo ? squelchEnabledSolo : squelchEnabledTx;
+                    const gateOn = isSolo ? noiseGateSolo : noiseGateTx;
 
                     const pitchRatio = Math.pow(2, currentPitch / 12);
                     const totalRatio = currentSpeed * pitchRatio;
                     
-                    const step = currentQuality > 15 ? Math.max(1, Math.floor(currentQuality / 9)) : 1;
-                    const quantLevels = currentQuality > 20 ? Math.max(10, Math.floor(200 - currentQuality * 1.75)) : 0;
-                    const noiseAmp = (currentStatic / 100) * 0.14;
+                    // 低ビットレート時のサンプル間引き＆量子化（ホワイトノイズは一切混ぜない）
+                    const step = currentQuality > 18 ? Math.max(1, Math.floor(currentQuality / 10)) : 1;
+                    const quantLevels = currentQuality > 22 ? Math.max(12, Math.floor(210 - currentQuality * 1.8)) : 0;
+                    const drive = 1 + (currentQuality / 45);
 
                     let sumSq = 0;
                     for (let i = 0; i < input.length; i++) {
                         sumSq += input[i] * input[i];
                     }
                     const rms = Math.sqrt(sumSq / input.length);
-
-                    let burstRemaining = isSolo ? squelchBurstRemainingSolo : squelchBurstRemainingTx;
-                    let voiceActive = isSolo ? soloVoiceActive : txVoiceActive;
-                    let hangover = isSolo ? soloHangoverFrames : txHangoverFrames;
-
-                    if (squelchOn) {
-                        if (rms > 0.018) {
-                            if (!voiceActive) {
-                                burstRemaining = Math.max(burstRemaining, Math.floor(bufferSize * 0.65));
-                            }
-                            voiceActive = true;
-                            hangover = 6;
-                        } else if (voiceActive) {
-                            if (hangover > 0) {
-                                hangover--;
-                            } else {
-                                voiceActive = false;
-                                burstRemaining = Math.max(burstRemaining, Math.floor(bufferSize * 1.1));
-                            }
-                        }
-                    }
-
-                    if (isSolo) {
-                        soloVoiceActive = voiceActive;
-                        soloHangoverFrames = hangover;
-                    } else {
-                        txVoiceActive = voiceActive;
-                        txHangoverFrames = hangover;
-                    }
+                    const targetGate = !gateOn || rms > 0.012 ? 1.0 : 0.0;
 
                     let heldSample = 0;
                     for (let i = 0; i < input.length; i++) {
-                        phase += 0.0022 * (1 + currentQuality / 60);
-                        const fading = 1 - ((currentQuality / 100) * 0.14 * (0.5 + 0.5 * Math.sin(phase)));
+                        // ノイズゲートのスムーズな開閉（クリックノイズ防止）
+                        const coeff = targetGate > gateGain ? 0.015 : 0.002;
+                        gateGain += (targetGate - gateGain) * coeff;
 
                         if (i % step === 0) {
                             const index = Math.floor(i * totalRatio) % input.length;
-                            let s = input[index] * fading;
+                            let s = input[index];
                             if (quantLevels > 0) {
                                 s = Math.round(s * quantLevels) / quantLevels;
                             }
                             heldSample = s;
                         }
 
-                        const drive = 1 + (currentQuality / 32);
-                        let sample = Math.tanh(heldSample * drive);
-
-                        let activeNoiseAmp = noiseAmp;
-                        if (squelchOn && !voiceActive && burstRemaining <= 0) {
-                            activeNoiseAmp *= 0.12;
-                        }
-
-                        const white = Math.random() * 2 - 1;
-                        const bandNoise = white - prevNoise * 0.55;
-                        prevNoise = white;
-
-                        let noise = activeNoiseAmp > 0 ? bandNoise * activeNoiseAmp : 0;
-
-                        if (burstRemaining > 0) {
-                            noise += bandNoise * Math.max(0.18, noiseAmp * 1.8);
-                            burstRemaining--;
-                        }
-
-                        output[i] = Math.max(-1, Math.min(1, sample + noise));
-                    }
-
-                    if (isSolo) {
-                        squelchBurstRemainingSolo = burstRemaining;
-                    } else {
-                        squelchBurstRemainingTx = burstRemaining;
+                        const shaped = Math.tanh(heldSample * drive);
+                        output[i] = Math.max(-1, Math.min(1, shaped * gateGain));
                     }
                 };
                 return node;
@@ -841,7 +704,7 @@ html_code = r"""<!DOCTYPE html>
                         video: false 
                     });
 
-                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    audioCtx = createLowLatencyContext();
                     if (audioCtx.state === 'suspended') { await audioCtx.resume(); }
 
                     const micSource = audioCtx.createMediaStreamSource(localStream);
@@ -886,7 +749,7 @@ html_code = r"""<!DOCTYPE html>
                         btn.disabled = false;
                         btn.innerText = 'マイク送信を停止';
                         btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
-                        status.innerText = '🟢 マイク送信中！';
+                        status.innerText = '🟢 マイク送信中（超低遅延・ノイズ除去）！';
                     });
 
                     peer.on('error', (err) => {
@@ -923,7 +786,7 @@ html_code = r"""<!DOCTYPE html>
                 btn.disabled = true;
                 status.innerText = '受信用ノードを準備中...';
 
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                audioCtx = createLowLatencyContext();
                 if (audioCtx.state === 'suspended') { await audioCtx.resume(); }
 
                 if (peer) { try { peer.destroy(); } catch(e){} }
@@ -949,6 +812,7 @@ html_code = r"""<!DOCTYPE html>
                         micGainNode = audioCtx.createGain();
                         micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
                         micAnalyser = audioCtx.createAnalyser();
+                        micAnalyser.fftSize = 256;
 
                         micSource.connect(micGainNode);
                         micGainNode.connect(micAnalyser);
@@ -968,7 +832,7 @@ html_code = r"""<!DOCTYPE html>
                             try { await audioEl.setSinkId(deviceId); } catch (e) {}
                         }
 
-                        status.innerText = '🟢 接続完了！音声ミキシング再生中';
+                        status.innerText = '🟢 接続完了！超低遅延再生中';
                     });
                 });
 
@@ -1004,12 +868,12 @@ html_code = r"""<!DOCTYPE html>
 
                 try {
                     const constraints = {
-                        audio: inDeviceId ? { deviceId: { exact: inDeviceId }, echoCancellation: false, noiseSuppression: false } : true,
+                        audio: inDeviceId ? { deviceId: { exact: inDeviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: false } : { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
                         video: false
                     };
                     soloStream = await navigator.mediaDevices.getUserMedia(constraints);
 
-                    soloAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    soloAudioCtx = createLowLatencyContext();
                     if (soloAudioCtx.state === 'suspended') { await soloAudioCtx.resume(); }
 
                     const source = soloAudioCtx.createMediaStreamSource(soloStream);
@@ -1028,6 +892,7 @@ html_code = r"""<!DOCTYPE html>
                     soloGainNode.gain.setValueAtTime(soloGainValue, soloAudioCtx.currentTime);
 
                     soloAnalyser = soloAudioCtx.createAnalyser();
+                    soloAnalyser.fftSize = 256;
                     const effectProcessor = createEffectProcessor(soloAudioCtx, true);
                     soloDestination = soloAudioCtx.createMediaStreamDestination();
 
@@ -1050,7 +915,7 @@ html_code = r"""<!DOCTYPE html>
                     btn.disabled = false;
                     btn.innerText = 'PC単体処理を停止';
                     btn.className = "w-full bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold py-3 rounded-lg transition text-sm shadow-lg";
-                    status.innerText = '🟢 PC単体処理 動作中！';
+                    status.innerText = '🟢 PC単体処理 動作中（超低遅延・ノイズ除去）！';
                 } catch (e) {
                     status.innerText = '❌ デバイスの取得に失敗しました';
                     btn.disabled = false;
@@ -1080,4 +945,4 @@ html_code = r"""<!DOCTYPE html>
 with open("index.html", "w", encoding="utf-8") as f:
     f.write(html_code)
 
-print("Saved bitrate-enabled index.html successfully, size:", len(html_code))
+print("Saved low-latency noiseless index.html successfully, size:", len(html_code))
