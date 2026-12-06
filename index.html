@@ -3,7 +3,7 @@ html_code = r"""<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>マイク中継＆音質プロセッサー（リアル無線・トランシーバー強化版）</title>
+    <title>マイク中継＆音質プロセッサー（ビットレート調整・リアル無線対応版）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
@@ -11,7 +11,7 @@ html_code = r"""<!DOCTYPE html>
 
     <div class="max-w-md w-full bg-slate-800 rounded-xl shadow-2xl p-6 border border-slate-700">
         <h1 class="text-xl font-bold mb-1 text-center text-indigo-400">マイク中継＆音質プロセッサー</h1>
-        <p class="text-xs text-slate-400 mb-5 text-center">スマホ連携・PC単体・リアル無線エフェクト対応</p>
+        <p class="text-xs text-slate-400 mb-5 text-center">スマホ連携・PC単体・ビットレート＆無線エフェクト対応</p>
 
         <!-- 3モード切り替えタブ -->
         <div class="grid grid-cols-3 gap-1.5 mb-5 bg-slate-900 p-1 rounded-lg">
@@ -52,10 +52,10 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="gainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- 無線・トランシーバー風プリセット＆調整 -->
+            <!-- ビットレート＆無線・トランシーバー風プリセット＆調整 -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
-                    <label class="text-xs font-semibold text-amber-300">📡 無線・トランシーバー風モード</label>
+                    <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線・トランシーバー風</label>
                     <button type="button" id="btnRadioPresetTx" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">
                         無線プリセット適用
                     </button>
@@ -63,14 +63,14 @@ html_code = r"""<!DOCTYPE html>
 
                 <div>
                     <div class="flex justify-between items-center mb-1">
-                        <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 無線/電話風）</label>
-                        <span id="qualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+                        <label class="text-xs font-semibold text-slate-300">🎚️ ビットレート（音質・帯域）</label>
+                        <span id="bitrateValue" class="text-xs font-mono font-bold text-amber-400">320 kbps (高音質)</span>
                     </div>
-                    <input type="range" id="qualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                    <input type="range" id="bitrateSlider" min="0" max="100" step="2" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                     <div class="flex justify-between text-[10px] text-slate-500 mt-1">
-                        <span>クリア</span>
-                        <span>AM/FM無線風</span>
-                        <span>トランシーバー</span>
+                        <span>320kbps (クリア)</span>
+                        <span>64kbps (無線)</span>
+                        <span>8kbps (極低/無線)</span>
                     </div>
                 </div>
 
@@ -198,7 +198,7 @@ html_code = r"""<!DOCTYPE html>
         <!-- ========================================== -->
         <div id="panelSolo" class="space-y-4 hidden">
             <div class="text-xs text-slate-300 bg-emerald-950/40 border border-emerald-800/50 p-3 rounded-lg">
-                スマホを使わず、PCの入力デバイス（マイク・ステレオミキサー等）の音質・音量を加工して出力します。
+                スマホを使わず、PCの入力デバイス（マイク・ステレオミキサー等）のビットレート・音量を加工して出力します。
             </div>
 
             <!-- 入力デバイス選択 -->
@@ -229,10 +229,10 @@ html_code = r"""<!DOCTYPE html>
                 <input type="range" id="soloGainSlider" min="0" max="8" step="0.2" value="1" class="w-full accent-indigo-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
             </div>
 
-            <!-- 無線・トランシーバー風モード（PC単体） -->
+            <!-- ビットレート＆無線・トランシーバー風モード（PC単体） -->
             <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-3">
                 <div class="flex justify-between items-center">
-                    <label class="text-xs font-semibold text-amber-300">📡 無線・トランシーバー風モード</label>
+                    <label class="text-xs font-semibold text-amber-300">📡 ビットレート＆無線・トランシーバー風</label>
                     <button type="button" id="btnRadioPresetSolo" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">
                         無線プリセット適用
                     </button>
@@ -240,14 +240,14 @@ html_code = r"""<!DOCTYPE html>
 
                 <div>
                     <div class="flex justify-between items-center mb-1">
-                        <label class="text-xs font-semibold text-slate-300">📻 音質変更（クリア ⇔ 無線/電話風）</label>
-                        <span id="soloQualityValue" class="text-xs font-mono font-bold text-amber-400">高音質 (標準)</span>
+                        <label class="text-xs font-semibold text-slate-300">🎚️ ビットレート（音質・帯域）</label>
+                        <span id="soloBitrateValue" class="text-xs font-mono font-bold text-amber-400">320 kbps (高音質)</span>
                     </div>
-                    <input type="range" id="soloQualitySlider" min="0" max="100" step="5" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                    <input type="range" id="soloBitrateSlider" min="0" max="100" step="2" value="0" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                     <div class="flex justify-between text-[10px] text-slate-500 mt-1">
-                        <span>クリア</span>
-                        <span>AM/FM無線風</span>
-                        <span>トランシーバー</span>
+                        <span>320kbps (クリア)</span>
+                        <span>64kbps (無線)</span>
+                        <span>8kbps (極低/無線)</span>
                     </div>
                 </div>
 
@@ -337,15 +337,14 @@ html_code = r"""<!DOCTYPE html>
             let speedValue = 1.0;
             let pitchValue = 0;
             let soloPitchValue = 0;
-            let qualityLevel = 0;      // 0〜100
-            let soloQualityLevel = 0;  // 0〜100
+            let qualityLevel = 0;      // 0〜100（低ビットレート化度合い）
+            let soloQualityLevel = 0;  // 0〜100（低ビットレート化度合い）
             let staticLevel = 0;       // 0〜100
             let soloStaticLevel = 0;   // 0〜100
             let squelchEnabledTx = false;
             let squelchEnabledSolo = false;
             let mixSystemAudioEnabled = false;
 
-            // スケルチ開閉状態（無音→発話→無音の切り替えを検出してザーッ/プツッを入れる）
             let txVoiceActive = false;
             let txHangoverFrames = 0;
             let soloVoiceActive = false;
@@ -430,23 +429,29 @@ html_code = r"""<!DOCTYPE html>
                 }
             }
 
-            // 音質変更ラベル＆無線帯域フィルタ計算（ハイパス＋中音域ピーク＋ローパスで無線スピーカ特性へ）
-            function getQualityText(val) {
-                if (val === 0) return '高音質 (標準)';
-                if (val <= 35) return `やや無線風 (${val}%)`;
-                if (val <= 70) return `AM/FM無線風 (${val}%)`;
-                return `トランシーバー (${val}%)`;
+            // 0〜100のスライダー値を擬似ビットレート（320kbps 〜 8kbps）に変換
+            function sliderToKbps(val) {
+                const t = Math.max(0, Math.min(100, val)) / 100;
+                return Math.round(320 * Math.pow(8 / 320, t));
+            }
+
+            function getBitrateText(val) {
+                const kbps = sliderToKbps(val);
+                if (val === 0) return `${kbps} kbps (高音質)`;
+                if (kbps >= 128) return `${kbps} kbps (標準)`;
+                if (kbps >= 48) return `${kbps} kbps (無線風)`;
+                if (kbps >= 16) return `${kbps} kbps (低ビットレート無線)`;
+                return `${kbps} kbps (極低/トランシーバー)`;
             }
 
             function applyRadioFilters(hpNode, peakNode, lpNode, val, ctx) {
                 if (!hpNode || !lpNode || !ctx) return;
                 const t = val / 100;
-                const hpFreq = 90 + (510 * t); // 最大600Hz付近まで低音カット
-                const lpFreq = 20000 * Math.pow(1900 / 20000, t); // 最大1900Hz付近まで高音カット
+                const hpFreq = 90 + (510 * t);
+                const lpFreq = 20000 * Math.pow(1900 / 20000, t);
                 hpNode.frequency.setValueAtTime(hpFreq, ctx.currentTime);
                 lpNode.frequency.setValueAtTime(lpFreq, ctx.currentTime);
                 if (peakNode) {
-                    // 1350Hz付近を少し持ち上げて無線小型スピーカーの鼻づまり感を強調
                     peakNode.frequency.setValueAtTime(1350, ctx.currentTime);
                     peakNode.Q.setValueAtTime(1.8, ctx.currentTime);
                     peakNode.gain.setValueAtTime(7.5 * t, ctx.currentTime);
@@ -467,10 +472,8 @@ html_code = r"""<!DOCTYPE html>
                 for (let i = 0; i < length; i++) {
                     const progress = i / length;
                     const white = Math.random() * 2 - 1;
-                    // 帯域感を出すための簡易ハイパス/バンドパスノイズ
                     const filtered = white - prev * 0.65;
                     prev = white;
-                    // 立ち上がりと終わりでプツッと切れるエンベロープ
                     const env = progress < 0.15 ? (progress / 0.15) : Math.pow(1 - ((progress - 0.15) / 0.85), 1.6);
                     const click = (i === 0 || i === length - 1) ? 0.35 : 0;
                     data[i] = (filtered * intensity + click) * env * 0.55;
@@ -489,9 +492,9 @@ html_code = r"""<!DOCTYPE html>
                 if (micGainNode && audioCtx) micGainNode.gain.setValueAtTime(micGainValue, audioCtx.currentTime);
             });
 
-            document.getElementById('qualitySlider').addEventListener('input', (e) => {
+            document.getElementById('bitrateSlider').addEventListener('input', (e) => {
                 qualityLevel = parseInt(e.target.value);
-                document.getElementById('qualityValue').innerText = getQualityText(qualityLevel);
+                document.getElementById('bitrateValue').innerText = getBitrateText(qualityLevel);
                 applyRadioFilters(highpassNode, midPeakNode, lowpassNode, qualityLevel, audioCtx);
             });
 
@@ -517,10 +520,10 @@ html_code = r"""<!DOCTYPE html>
                 qualityLevel = 90;
                 staticLevel = 35;
                 squelchEnabledTx = true;
-                document.getElementById('qualitySlider').value = qualityLevel;
+                document.getElementById('bitrateSlider').value = qualityLevel;
                 document.getElementById('staticSlider').value = staticLevel;
                 document.getElementById('squelchToggleTx').checked = true;
-                document.getElementById('qualityValue').innerText = getQualityText(qualityLevel);
+                document.getElementById('bitrateValue').innerText = getBitrateText(qualityLevel);
                 document.getElementById('staticValue').innerText = staticLevel + '%';
                 applyRadioFilters(highpassNode, midPeakNode, lowpassNode, qualityLevel, audioCtx);
             });
@@ -547,9 +550,9 @@ html_code = r"""<!DOCTYPE html>
                 if (soloGainNode && soloAudioCtx) soloGainNode.gain.setValueAtTime(soloGainValue, soloAudioCtx.currentTime);
             });
 
-            document.getElementById('soloQualitySlider').addEventListener('input', (e) => {
+            document.getElementById('soloBitrateSlider').addEventListener('input', (e) => {
                 soloQualityLevel = parseInt(e.target.value);
-                document.getElementById('soloQualityValue').innerText = getQualityText(soloQualityLevel);
+                document.getElementById('soloBitrateValue').innerText = getBitrateText(soloQualityLevel);
                 applyRadioFilters(soloHighpassNode, soloMidPeakNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
             });
 
@@ -575,10 +578,10 @@ html_code = r"""<!DOCTYPE html>
                 soloQualityLevel = 90;
                 soloStaticLevel = 35;
                 squelchEnabledSolo = true;
-                document.getElementById('soloQualitySlider').value = soloQualityLevel;
+                document.getElementById('soloBitrateSlider').value = soloQualityLevel;
                 document.getElementById('soloStaticSlider').value = soloStaticLevel;
                 document.getElementById('squelchToggleSolo').checked = true;
-                document.getElementById('soloQualityValue').innerText = getQualityText(soloQualityLevel);
+                document.getElementById('soloBitrateValue').innerText = getBitrateText(soloQualityLevel);
                 document.getElementById('soloStaticValue').innerText = soloStaticLevel + '%';
                 applyRadioFilters(soloHighpassNode, soloMidPeakNode, soloLowpassNode, soloQualityLevel, soloAudioCtx);
             });
@@ -701,7 +704,7 @@ html_code = r"""<!DOCTYPE html>
             }
             startVuMeters();
 
-            // エフェクトプロセッサー（ピッチ・速度・無線ビットクラッシュ・フェージング＆スケルチノイズ）
+            // エフェクトプロセッサー（ビットレート反映のサンプル間引き＆量子化・無線フェージング・スケルチ）
             function createEffectProcessor(ctx, isSolo = false) {
                 const bufferSize = 2048;
                 const node = ctx.createScriptProcessor(bufferSize, 1, 1);
@@ -720,12 +723,10 @@ html_code = r"""<!DOCTYPE html>
                     const pitchRatio = Math.pow(2, currentPitch / 12);
                     const totalRatio = currentSpeed * pitchRatio;
                     
-                    // 無線らしいサンプルレート低下＆量子化段数の粗さ
-                    const step = currentQuality > 20 ? Math.max(1, Math.floor(currentQuality / 10)) : 1;
-                    const quantLevels = currentQuality > 25 ? Math.max(12, Math.floor(180 - currentQuality * 1.5)) : 0;
+                    const step = currentQuality > 15 ? Math.max(1, Math.floor(currentQuality / 9)) : 1;
+                    const quantLevels = currentQuality > 20 ? Math.max(10, Math.floor(200 - currentQuality * 1.75)) : 0;
                     const noiseAmp = (currentStatic / 100) * 0.14;
 
-                    // バッファ内の音量を測定してスケルチ（発話の切れ目のザーッ/プツッ）を判定
                     let sumSq = 0;
                     for (let i = 0; i < input.length; i++) {
                         sumSq += input[i] * input[i];
@@ -739,16 +740,14 @@ html_code = r"""<!DOCTYPE html>
                     if (squelchOn) {
                         if (rms > 0.018) {
                             if (!voiceActive) {
-                                // 送信開始時の短いスケルチ解除ノイズ
                                 burstRemaining = Math.max(burstRemaining, Math.floor(bufferSize * 0.65));
                             }
                             voiceActive = true;
-                            hangover = 6; // 語尾が途切れないよう約250ms保持
+                            hangover = 6;
                         } else if (voiceActive) {
                             if (hangover > 0) {
                                 hangover--;
                             } else {
-                                // 送信終了時のスケルチテールノイズ
                                 voiceActive = false;
                                 burstRemaining = Math.max(burstRemaining, Math.floor(bufferSize * 1.1));
                             }
@@ -766,7 +765,6 @@ html_code = r"""<!DOCTYPE html>
                     let heldSample = 0;
                     for (let i = 0; i < input.length; i++) {
                         phase += 0.0022 * (1 + currentQuality / 60);
-                        // 電波のわずかな揺らぎ（フェージング）
                         const fading = 1 - ((currentQuality / 100) * 0.14 * (0.5 + 0.5 * Math.sin(phase)));
 
                         if (i % step === 0) {
@@ -778,11 +776,9 @@ html_code = r"""<!DOCTYPE html>
                             heldSample = s;
                         }
 
-                        // 無線アンプ風のサチュレーション
                         const drive = 1 + (currentQuality / 32);
                         let sample = Math.tanh(heldSample * drive);
 
-                        // スケルチ有効時は無音区間のホワイトノイズを絞る（発話中やスケルチテール時はザーッが乗る）
                         let activeNoiseAmp = noiseAmp;
                         if (squelchOn && !voiceActive && burstRemaining <= 0) {
                             activeNoiseAmp *= 0.12;
@@ -1084,6 +1080,4 @@ html_code = r"""<!DOCTYPE html>
 with open("index.html", "w", encoding="utf-8") as f:
     f.write(html_code)
 
-print("Updated index.html successfully, size:", len(html_code))
-
-print("Saved index.html successfully, size:", len(html_code))
+print("Saved bitrate-enabled index.html successfully, size:", len(html_code))
